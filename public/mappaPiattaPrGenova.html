@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <title>Mappa piatta Genova</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#dfe6ea;font-family:Inter,Arial,sans-serif;}
   #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
   #sfondo{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none;}
   #marcatori{position:absolute;left:0;top:0;}
-  .st{position:absolute;transform:translate(-50%,-50%);width:50px;height:36px;border-radius:50%;
-      border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);color:#fff;cursor:pointer;
+  .st{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:50px;height:36px;border-radius:50%;
+      border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
       display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
-      text-shadow:0 0 3px rgba(0,0,0,.45);}
-  .st b{font-size:14px;font-weight:800;}
-  .st small{font-size:7.5px;font-weight:700;margin-top:2px;}
+      text-shadow:none;}
+  .st b{font-size:22px;font-weight:450 !important;letter-spacing:-.3px;}
+  .st small{font-size:6.5px;font-weight:400 !important;margin-top:1px;letter-spacing:.3px;}
   .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
   .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
       border-right:6px solid transparent;border-bottom:11px solid #222;}
@@ -170,8 +170,8 @@ const excludedStations = new Set(["Cambi� di Gambarana","Vigolzone","Milano Ca
   "Frontignano di Barbariga","Valvarrone loc. Vestreno"]);
 const windExcluded = new Set(["IGENOA2897"]);
 
-const SOURCE_LABELS = { "OMIRL":"OMIRL","LIMET":"LIMET","DMA":"DMA","IGNORETE":"IGNO","ACRONET":"ACRONET",
-  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER" };
+const SOURCE_LABELS = { "OMIRL":"OM","LIMET":"LM","DMA":"DM","IGNORETE":"IG","ACRONET":"AC",
+  "Comune di Genova":"GE","Parco di Portofino":"PO","AERIS":"AE","Wunderground":"WU","WeatherLink":"WL" };
 
 // =====================================================================
 // DATI LIVE
