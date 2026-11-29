@@ -10,18 +10,21 @@
   #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
   #sfondo{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none;}
   #marcatori{position:absolute;left:0;top:0;}
-  .st{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:46px;height:34px;border-radius:50%;
+  .st{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:46px;height:37px;border-radius:50%;
       border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
       display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
       text-shadow:none;}
-  .st b{font-size:19px;font-weight:450 !important;letter-spacing:-.3px;}
-  .st small{font-size:6px;font-weight:400 !important;margin-top:1px;letter-spacing:.3px;}
+  .st b{font-size:19px;font-weight:400 !important;letter-spacing:-.3px;}
+  .st small{font-size:6px;font-weight:400 !important;margin-top:-1px;letter-spacing:.3px;}
   .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
   .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
       border-right:6px solid transparent;border-bottom:11px solid #222;}
   .box{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);}
   select,button,input{font-family:inherit;font-size:13px;}
+    /* TEMPORANEO: riquadro coordinate */
+  #posMouse{position:fixed;top:10px;left:10px;z-index:10;padding:6px 10px;font-size:12px;pointer-events:none;}
   #variabile{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:10;border:none;
+
       padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;}
   #strumenti{position:fixed;left:10px;bottom:14px;z-index:10;display:flex;gap:8px;}
   .tasto{width:50px;height:50px;border:none;cursor:pointer;font-size:22px;padding:0;}
@@ -64,6 +67,7 @@
 <div id="etichetta" class="box"></div>
 <div id="avviso" class="box">Immagine "Genova-Recco-CampoLigure.png" non trovata: mettila nella stessa cartella di questo file.</div>
 <div id="popup" class="box"></div>
+<div id="posMouse" class="box">x: – · y: –</div> <!-- TEMPORANEO -->
 
 <div id="strumenti">
   <button class="tasto box" id="aggiorna" title="Aggiorna">🔄</button>
@@ -120,7 +124,13 @@
 // "rete" serve solo se lo stesso nome esiste in più reti. "nome" è facoltativo.
 // =====================================================================
 const stazioni = {
-  "IGENOA2897": { x: 500, y: 500, rete: "Wunderground", nome: "Genova S.Martino" },
+  "IGENOA2897": { x: 1072, y: 645, rete: "Wunderground", nome: "Genova S.Martino" },
+  "IGENOA3170": { x: 1098, y: 669, rete: "Wunderground", nome: "Genova Via Posalunga" },
+  "IGENOA3191": { x: 1153, y: 652, rete: "Wunderground", nome: "Genova Canneto di Apparizione" },
+  "IGENOA3080": { x: 1060, y: 726, rete: "Wunderground", nome: "Genova Boccadasse" },
+  "IGENOA3135": { x: 1179, y: 590, rete: "Wunderground", nome: "Genova S. Desiderio" },
+  "IGENOA2728": { x: 1023, y: 633, rete: "Wunderground", nome: "Genova Via Amarena" },
+  "S. Martino": { x: 1052, y: 672, rete: "Comune di Genova", nome: "S. Martino" },
   // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
   // "Genova Righi": { x: 420, y: 310, rete: "AERIS" },
 };
@@ -586,16 +596,13 @@ function chiudiPopup() { $("popup").style.display = "none"; aperta = null; }
 
 // ----- trascinamento, pizzico, rotella, coordinate -----
 const dita = new Map();
+// TEMPORANEO: coordinate del mouse in pixel dell'immagine originale
+addEventListener("pointermove", e => {
+  const x = Math.round((e.clientX - cam.x) / cam.s), y = Math.round((e.clientY - cam.y) / cam.s);
+  const dentro = x >= 0 && y >= 0 && x <= largh && y <= alt;
+  $("posMouse").textContent = dentro ? `x: ${x} · y: ${y}` : "fuori dall'immagine";
+});
 let spostato = 0, trovaCoord = false;
-
-function zoom(fattore, px, py) {
-  const s = Math.min(8, Math.max(0.1, cam.s * fattore));
-  cam.x = px - (px - cam.x) * s / cam.s;
-  cam.y = py - (py - cam.y) * s / cam.s;
-  cam.s = s;
-  muovi();
-}
-vista.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 vista.addEventListener("pointerdown", e => {
   if (e.target.closest(".st")) return;
   if (!dita.size) spostato = 0;
@@ -615,7 +622,6 @@ addEventListener("pointermove", e => {
     const d0 = Math.hypot(prima.x - altro.x, prima.y - altro.y);
     const d1 = Math.hypot(ora.x - altro.x, ora.y - altro.y);
     dita.set(e.pointerId, ora);
-    if (d0) zoom(d1 / d0, (ora.x + altro.x) / 2, (ora.y + altro.y) / 2);
   }
 });
 ["pointerup","pointercancel"].forEach(t => addEventListener(t, e => dita.delete(e.pointerId)));
