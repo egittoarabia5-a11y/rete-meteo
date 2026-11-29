@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Mappa piatta Genova</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#dfe6ea;font-family:Inter,Arial,sans-serif;}
+  #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
+  #sfondo{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none;}
+  #marcatori{position:absolute;left:0;top:0;}
+  .st{position:absolute;transform:translate(-50%,-50%);width:50px;height:36px;border-radius:50%;
+      border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);color:#fff;cursor:pointer;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
+      text-shadow:0 0 3px rgba(0,0,0,.45);}
+  .st b{font-size:14px;font-weight:800;}
+  .st small{font-size:7.5px;font-weight:700;margin-top:2px;}
+  .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
+  .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
+      border-right:6px solid transparent;border-bottom:11px solid #222;}
+  .box{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);}
+  select,button,input{font-family:inherit;font-size:13px;}
+  #variabile{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:10;border:none;
+      padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;}
+  #strumenti{position:fixed;left:10px;bottom:14px;z-index:10;display:flex;gap:8px;}
+  .tasto{width:50px;height:50px;border:none;cursor:pointer;font-size:22px;padding:0;}
+  .tasto img{width:85%;height:85%;object-fit:contain;}
+  #angolo{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  #angolo .riga{display:flex;gap:8px;}
+  .pannello{display:none;padding:10px;width:250px;}
+  .pannello .titolo{font-weight:700;text-align:center;margin-bottom:8px;}
+  .pannello .fila{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
+  .pannello select,.pannello input{flex:1;min-width:0;padding:6px;border:1px solid #ccc;border-radius:8px;background:#f5f5f5;}
+  .pannello button{flex:1;border:none;border-radius:8px;background:#eee;padding:7px 10px;font-weight:600;cursor:pointer;}
+  .nota{font-size:11px;opacity:.65;text-align:center;}
+  #etichetta{display:none;position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:9;
+      padding:5px 12px;font-size:12px;font-weight:700;white-space:nowrap;}
+  #popup{display:none;position:fixed;z-index:20;transform:translate(-50%,-100%);padding:10px 14px;text-align:center;min-width:170px;color:#000;}
+  #popup .chiudi{position:absolute;right:6px;top:2px;border:none;background:none;cursor:pointer;font-size:16px;}
+  #avviso{display:none;position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:30;padding:10px 14px;font-size:13px;}
+</style>
+</head>
+<body>
+
+<div id="vista">
+  <img id="sfondo" alt="Mappa Genova - Recco - Campo Ligure" draggable="false">
+  <div id="marcatori"></div>
+</div>
+
+<select id="variabile" class="box">
+  <option value="temp">Temperatura</option>
+  <option value="tempHigh">Temp. Max</option>
+  <option value="tempLow">Temp. Min</option>
+  <option value="hum">Umidità</option>
+  <option value="humHigh">Umidità Max</option>
+  <option value="humLow">Umidità Min</option>
+  <option value="wind">Vento</option>
+  <option value="windGust">Raffica</option>
+  <option value="rainDaily">Pioggia</option>
+  <option value="rainRate">Rain Rate</option>
+  <option value="rainYearly">Annuo</option>
+</select>
+<div id="etichetta" class="box"></div>
+<div id="avviso" class="box">Immagine "Genova-Recco-CampoLigure.png" non trovata: mettila nella stessa cartella di questo file.</div>
+<div id="popup" class="box"></div>
+
+<div id="strumenti">
+  <button class="tasto box" id="aggiorna" title="Aggiorna">🔄</button>
+  <button class="tasto box" id="coordinate" title="Trova coordinate">📍</button>
+</div>
+
+<div id="angolo">
+  <div class="pannello box" id="menuArchivio">
+    <div class="titolo">Archivio</div>
+    <div class="fila"><select id="arcDay"></select><select id="arcMonth"></select><select id="arcYear"></select></div>
+    <div class="fila"><select id="arcWhat">
+      <option value="tmax">Temp. max</option>
+      <option value="tmin">Temp. min</option>
+      <option value="tmean">Temp. media</option>
+      <option value="rain">Pioggia</option>
+      <option value="accY">Accumulo annuo</option>
+      <option value="accM">Accumulo mensile</option>
+      <option value="accYto">Accumulo annuo al…</option>
+      <option value="accMto">Accumulo mensile al…</option>
+    </select></div>
+    <div class="fila"><button id="arcShow">Mostra</button><button id="arcLive">Torna al live</button></div>
+    <div class="nota" id="arcNote">Reti con archivio</div>
+  </div>
+
+  <div class="pannello box" id="menuPlayback">
+    <div class="titolo">Playback giornaliero</div>
+    <div class="fila"><select id="pbWhat">
+      <option value="tmax">Temp. max</option>
+      <option value="tmin">Temp. min</option>
+      <option value="tmean">Temp. media</option>
+      <option value="rain">Pioggia</option>
+    </select></div>
+    <div class="fila">Dal <input type="date" id="pbFrom"></div>
+    <div class="fila">Al <input type="date" id="pbTo"></div>
+    <div class="fila"><input type="range" id="pbSlider" min="0" max="0" value="0"></div>
+    <div class="fila">
+      <button id="pbPlay">▶ Play</button>
+      <select id="pbSpeed"><option value="1500">Lento</option><option value="800" selected>Normale</option><option value="350">Veloce</option></select>
+    </div>
+    <div class="fila"><button id="pbLive">Torna al live</button></div>
+    <div class="nota" id="pbNote"></div>
+  </div>
+
+  <div class="riga">
+    <button class="tasto box" id="btnPlayback" title="Playback">⏯️</button>
+    <button class="tasto box" id="btnArchivio" title="Archivio"><img src="archivio.png" alt="📁" onerror="this.replaceWith('📁')"></button>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// POSIZIONI SULLA MAPPA (pixel dell'immagine originale: x da sinistra, y dall'alto)
+// La chiave è l'id (o il nome) della stazione. Compaiono SOLO le stazioni elencate qui.
+// "rete" serve solo se lo stesso nome esiste in più reti. "nome" è facoltativo.
+// =====================================================================
+const stazioni = {
+  "IGENOA2897": { x: 500, y: 500, rete: "Wunderground", nome: "Genova S.Martino" },
+  // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
+  // "Genova Righi": { x: 420, y: 310, rete: "AERIS" },
+};
+
+const IMMAGINE = "Genova-Recco-CampoLigure.png";
+const WORKER = "https://api-stazioni-meteo.eggittof.workers.dev/";
+const ARCHIVE_BASE = "https://archivio-eventi.eggittof.workers.dev";
+const apiKey = "f6d2efe5720d47ea92efe5720df7eaa8";
+
+// Stazioni Wunderground (id -> nome)
+const wunder = {
+  IGENOA2897:"Genova S.Martino", IGENOA3170:"Genova Via Posalunga", IGENOA3135:"Genova S.Desiderio",
+  IGENOA3138:"Genova Pino", ILIGURIA181:"Veirera", IVALBR3:"Senarega", ITORRI20:"Pentema", ITORRI88:"Donetta",
+  ITORRI54:"Casabianca", ITORRI4:"Laccio", INEIRO1:"Brugagli", IMOCON1:"Gattorna", IROVEG2:"Foppiano",
+  ISORI13:"Sori La Contra", IRECCO16:"Recco", IAVEGN2:"Avegno Testana", IMELE16:"Genova Acquasanta",
+  ISERRA22:"Mignanego", IBOGLI8:"Bogliasco Poggio", IDAVAG2:"Davagna", IMONTO47:"Montoggio-Bromia",
+  IGENOA2728:"Genova Via Amarena", IGENOA2775:"Lido di Pegli", IGENOA2865:"Genova Granarolo",
+  IGENOA2881:"Genova Bolzaneto", IGENOA2933:"Genova Serino", IGENOA2959:"Genova Pontedecimo",
+  ILIGURIA183:"Genova Sestri - Cataldi", IGENOA2983:"IGENOA2983", IGENOA3021:"Genova Begato",
+  IGENOA3032:"Genova Fontanegli", IGENOA3080:"Genova Boccadasse", IGENOA3082:"Geirato",
+  IURBE3:"Passo del Faiallo", IMIOGL2:"Mioglia", IALTAR9:"Altare", IMALLA14:"Mallare", IBARDI25:"Bardineto",
+  IAVEGN5:"Uscio", IGENOA3184:"Genova Doria", IGENOA3191:"Genova Canneto di Apparizione"
+};
+
+// DMA: solo le stazioni liguri
+const LIGinPIE = {
+  MURTA:"Genova Murta (GE)", ARENZ:"Arenzano (GE)", GASCA:"Arenzano, loc. Gasca (GE)", VARAZ:"Varazze (SV)",
+  SAVON:"Savona (SV)", CAIRO:"Cairo Montenotte (SV)", ALBEN:"Albenga (SV)", BUSLA:"Busalla (GE)",
+  SAVSB:"Savignone, loc. San Bartolomeo (GE)", TGLTO:"Tiglieto (GE) - LIMET", RSGLN:"Rossiglione (GE) - LIMET",
+  FAIAL:"Urbe, Passo del Faiallo (SV) - LIMET", BIGUA:"Monte Beigua, Varazze (SV) - LIMET", TOIRA:"Toirano (SV)"
+};
+// IGNORETE: stazioni piemontesi da nascondere
+const PIEinLIG = {
+  SRRVL:"Serravalle Scrivia - IC Serravalle Scrivia", BOSIO:"Bosio - Loc Perghelle",
+  LERMA:"Lerma - Loc. Mascatagliata", SCETO:"Saliceto", MSMNO:"Massimino - Municipio", GARES:"Garessio",
+  ORMEA:"Ormea Ulmeta", RCUCC:"Ormea - Rocca degli Uccelli", FOORS:"Garessio 2000 Fonte dell’Orso",
+  SGRBU:"San Giacomo di Roburent", PNEVO:"Prato Nevoso", VLSCS:"Villar San Costanzo",
+  PERNO:"Sommariva Perno - Loc. Piano", CCERM:"Casal Cermelli", VIGUZ:"Viguzzolo"
+};
+const norm = s => String(s ?? "").trim().toLowerCase();
+const insieme = o => new Set(Object.entries(o).flatMap(([c, n]) => [norm(c), norm(n)]));
+const LIG_DMA = insieme(LIGinPIE);
+const PIE_IGNO = insieme(PIEinLIG);
+
+const excludedStations = new Set(["Cambi� di Gambarana","Vigolzone","Milano Cadorna","Comezzano-Cizzago",
+  "Villa Pedergnano","Ala","Bagolino","Prevalle","Gussago","Piani di Bobbio - Orscellera","Albairate",
+  "Frontignano di Barbariga","Valvarrone loc. Vestreno"]);
+const windExcluded = new Set(["IGENOA2897"]);
+
+const SOURCE_LABELS = { "OMIRL":"OMIRL","LIMET":"LIMET","DMA":"DMA","IGNORETE":"IGNO","ACRONET":"ACRONET",
+  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER" };
+
+// =====================================================================
+// DATI LIVE
+// =====================================================================
+const dati = {};   // chiave "rete|id"
+const num = v => (v === null || v === undefined || v === "" || isNaN(Number(v))) ? null : Number(v);
+
+function salva(source, id, o, archIds) {
+  if (id === undefined || id === null || id === "") return;
+  dati[source + "|" + id] = {
+    source, id: String(id), N: String(o.N ?? id),
+    archIds: (archIds ?? [id]).filter(v => v != null && v !== "").map(v => String(v).trim()),
+    temp: num(o.temp), tempHigh: num(o.tempHigh), tempLow: num(o.tempLow), tempMean: num(o.tempMean),
+    hum: num(o.hum), humHigh: num(o.humHigh), humLow: num(o.humLow),
+    wind: num(o.wind), windGust: num(o.windGust), windDir: o.windDir ?? null,
+    rainDaily: num(o.rainDaily), rainRate: num(o.rainRate)
+  };
+}
+
+async function json(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status + " " + url.split("?")[0]);
+  return r.json();
+}
+
+async function fetchPws(id) {
+  const q = `?apiKey=${apiKey}&stationId=${id}&numericPrecision=decimal&format=json&units=m`;
+  const cur = await json("https://api.weather.com/v2/pws/observations/current" + q);
+  const obs = cur?.observations?.[0];
+  if (!obs) return;
+  let day = {};
+  try {
+    day = (await json("https://api.weather.com/v2/pws/dailysummary/1day" + q))?.summaries?.[0] ?? {};
+  } catch (e) { console.warn(id, e.message); }
+  const m = day.metric ?? {};
+  salva("Wunderground", id, {
+    N: wunder[id],
+    temp: obs.metric?.temp, tempHigh: m.tempHigh, tempLow: m.tempLow, tempMean: m.tempAvg,
+    hum: obs.humidity, humHigh: day.humidityHigh, humLow: day.humidityLow,
+    wind: obs.metric?.windSpeed, windGust: obs.metric?.windGust, windDir: obs.winddir,
+    rainDaily: obs.metric?.precipTotal, rainRate: obs.metric?.precipRate
+  });
+}
+
+const fetchWunder = () => Promise.allSettled(Object.keys(wunder).map(fetchPws));
+
+async function fetchOMIRL() {
+  const d = await json(WORKER + "omirl.json");
+  (d?.stations || []).forEach(s => salva("OMIRL", s.id, { ...s, N: s.id }));
+}
+
+async function fetchIgnorete() {
+  const d = await json(WORKER + "ignorete.json");
+  (d?.stations || []).forEach(s => {
+    if (PIE_IGNO.has(norm(s.id)) || PIE_IGNO.has(norm(s.name))) return;
+    salva("IGNORETE", s.id, { temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H,
+      wind:s.V, windGust:s.VR, windDir:s.VD, rainDaily:s.R, rainRate:s.RR });
+  });
+}
+
+async function fetchComuneGenova() {
+  const d = await json(WORKER + "comuneGenova.json");
+  (d?.stations || []).forEach(s => salva("Comune di Genova", s.id, {
+    temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H, humHigh:s.HH, humLow:s.HL,
+    wind:s.W, windGust:s.WH, windDir:s.WD, rainDaily:s.R }));
+}
+
+async function fetchLimet() {
+  const res = await Promise.allSettled([json(WORKER + "limet.json"), json(WORKER + "limet2.json")]);
+  res.flatMap(r => r.status === "fulfilled" ? (r.value?.stations || []) : []).forEach(s =>
+    salva("LIMET", s.N, { temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H, humHigh:s.HH, humLow:s.HL,
+      wind:s.V, windGust:s.VR, windDir:s.VD, rainDaily:s.R, rainRate:s.RR },
+      [s.id, s.code, s.shortCode, s.name, s.N]));
+}
+
+async function fetchPortofino() {
+  const d = await json(WORKER + "portofino.json");
+  (d?.stations || []).forEach(s => salva("Parco di Portofino", s.id, {
+    temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H,
+    wind:s.V, windGust:s.VR, windDir:s.VD, rainDaily:s.R, rainRate:s.R10 }));
+}
+
+async function fetchAeris() {
+  const d = await json(WORKER + "aeris.json");
+  (d?.stations || []).forEach(s => salva("AERIS", s.id, {
+    temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H, humHigh:s.HH, humLow:s.HL,
+    wind:s.V, windGust:s.G, windDir:s.WD, rainDaily:s.R, rainRate:s.RR }));
+}
+
+async function fetchWeatherLinkLIG() {
+  const d = await json(WORKER + "weatherlinklig.json");
+  (d?.stations || []).forEach(s => {
+    if (excludedStations.has(s.id)) return;
+    salva("WeatherLink", s.id, { N:s.name, temp:s.T, tempHigh:s.TH, tempLow:s.TL,
+      hum:s.H, humHigh:s.HH, humLow:s.HL, wind:s.V, windGust:s.G, windDir:s.WD,
+      rainDaily:s.R, rainRate:s.RR });
+  });
+}
+
+async function fetchGepo() {
+  const d = await json(WORKER + "gepo.json");
+  (d?.stations || []).forEach(s => {
+    if (excludedStations.has(s.id)) return;
+    salva("ACRONET", s.id, { N:s.name, temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H,
+      wind:s.V, windGust:s.VR, windDir:s.VD, rainDaily:s.R });
+  });
+}
+
+async function fetchDMA() {
+  const d = await json(WORKER + "asti-test.json");
+  (d?.stations || []).forEach(s => {
+    if (!LIG_DMA.has(norm(s.name)) && !LIG_DMA.has(norm(s.id))) return;
+    // nomi duplicati: una stazione senza dati non sovrascrive quella che li ha
+    const prev = dati["DMA|" + s.name];
+    if (prev && prev.temp != null && s.T == null) return;
+    salva("DMA", s.name, { temp:s.T, tempHigh:s.TH, tempLow:s.TL, hum:s.H, humHigh:s.HH, humLow:s.HL,
+      wind:s.V, windGust:s.G, rainDaily:s.R, rainRate:s.RR }, [s.id, s.name]);
+  });
+}
+
+const FETCH = [fetchWunder, fetchOMIRL, fetchIgnorete, fetchComuneGenova, fetchLimet, fetchPortofino,
+               fetchAeris, fetchWeatherLinkLIG, fetchGepo, fetchDMA];
+
+function caricaTutto() {
+  FETCH.forEach(f => f().then(disegna).catch(e => console.error(f.name, e)));
+}
+
+// =====================================================================
+// COLORI (stesse scale della mappa 3D)
+// =====================================================================
+function scala(v, soglie, ultimo) {
+  for (const [s, c] of soglie) if (v < s) return c;
+  return ultimo;
+}
+function coloreTemp(v) {
+  if (v === 0) return "#539eb0";
+  return scala(v, [[-15,"#f54dff"],[-10,"#c65bff"],[-8,"#9650ff"],[-6,"#775ae9"],[-4,"#4d54ff"],[-2,"#1f7eb9"],
+    [0,"#539eb0"],[2,"#67bac8"],[4,"#5ac5ba"],[6,"#489c7e"],[8,"#3b9459"],[10,"#378537"],[12,"#51a31b"],
+    [14,"#6fbf32"],[16,"#98cc4a"],[18,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
+    [28,"#d14f4f"],[30,"#b05151"],[32,"#994848"],[34,"#743e3e"],[36,"#b874ac"],[38,"#ea7bea"],[40,"#725872"],
+    [42,"#747474"],[44,"#5a433e"],[46,"#785c55"]], "#9b8987");
+}
+function coloreUmidita(v) {
+  return scala(v, [[20,"#b44141"],[30,"#ff6262"],[40,"#ff9d56"],[50,"#f1d800"],[60,"#65d050"],
+    [70,"#6ca561"],[80,"#4dc8ff"],[90,"#4da9ff"]], "#4d54ff");
+}
+function colorePioggia(v) {
+  if (v === 0) return "#808080";
+  return scala(v, [[2,"#f9ae6c"],[5,"#f9966c"],[10,"#6ca561"],[20,"#65d050"],[30,"#4dc8ff"],[40,"#3394ee"],
+    [50,"#0d78dc"],[75,"#0d54dc"],[100,"#0d30dc"],[150,"#0720a0"],[200,"#5a01ba"],[250,"#8501ba"],
+    [300,"#b301ba"],[400,"#8f1c7a"],[500,"#5e2052"],[600,"#31182c"],[700,"#21171f"],[800,"#000000"]], "#2c278e");
+}
+// tipo: temp | hum | wind | rain | rainY | rainM
+function colore(tipo, v) {
+  if (tipo === "temp") return coloreTemp(v);
+  if (tipo === "hum") return coloreUmidita(v);
+  if (tipo === "rainY") return colorePioggia(v / 10);
+  return colorePioggia(v);
+}
+const UNITA = { temp:"°", hum:"%", wind:" km/h", rain:" mm", rainY:" mm", rainM:" mm" };
+
+const cardinali = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+function gradi(d) {
+  if (d == null || d === "") return null;
+  const n = Number(d);
+  if (!isNaN(n)) return ((n % 360) + 360) % 360;
+  const s = String(d).trim().toUpperCase().replace(/W/g, "O");
+  const i = cardinali.indexOf(s);
+  return i < 0 ? null : i * 22.5;
+}
+
+// =====================================================================
+// ARCHIVIO
+// =====================================================================
+const ARC_NETS = {
+  "OMIRL":              { t:["omirl_T"],               r:["omirl"] },
+  "IGNORETE":           { t:["ignorete_T"],            r:["ignorete"] },
+  "LIMET":              { t:["limet1_T","limet2_T"],   r:["limet1","limet2"] },
+  "ACRONET":            { t:["gepo_T"],                r:["gepo"] },
+  "Comune di Genova":   { t:["comuneGenova_T"],        r:["comuneGenova"] },
+  "DMA":                { t:["dma_T"],                 r:["dma"] },
+  "Parco di Portofino": { t:["portofino_T"],           r:["portofino"] }
+};
+const cache = {};
+
+async function mese(src, m, y) {
+  const mm = String(m).padStart(2, "0") + String(y).slice(2);
+  const key = src + "|" + mm;
+  if (cache[key] && Date.now() - cache[key].t < 60000) return cache[key].d;
+  const d = await json(ARCHIVE_BASE + "/archivio?src=" + encodeURIComponent(src) + "&mese=" + mm);
+  cache[key] = { t: Date.now(), d };
+  return d;
+}
+
+// esegue i lavori 6 alla volta; null = richiesta fallita
+async function aGruppi(jobs) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(6, jobs.length) }, async () => {
+    while (next < jobs.length) {
+      const i = next++;
+      try { out[i] = await mese(jobs[i].src, jobs[i].m, jobs[i].y); }
+      catch (e) { out[i] = null; }
+    }
+  }));
+  return out;
+}
+
+function lavori(tipo, mesi) {   // tipo "t" o "r", mesi = [[m, y], ...]
+  return Object.entries(ARC_NETS).flatMap(([net, n]) =>
+    n[tipo].flatMap(src => mesi.map(([m, y]) => ({ net, src, m, y }))));
+}
+
+function romeToday() {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit" })
+    .formatToParts(new Date());
+  const g = t => Number(p.find(x => x.type === t).value);
+  return { y: g("year"), m: g("month"), d: g("day") };
+}
+
+// valori di un giorno: { "rete|idArchivio": {v, star} }
+function estraiGiorno(jobs, res, what, day, month, year) {
+  const per = what === "rain" ? 1 : 3;                      // temperature: max, media, min
+  const off = what === "tmean" ? 1 : what === "tmin" ? 2 : 0;
+  const out = {};
+  jobs.forEach((j, i) => {
+    if (!res[i] || j.m !== month || j.y !== year) return;
+    Object.entries(res[i].stations || {}).forEach(([id, str]) => {
+      const k = j.net + "|" + id;
+      if (out[k]) return;
+      const raw = (String(str).split(",")[(day - 1) * per + off] ?? "").trim();
+      const v = parseFloat(raw);
+      if (Number.isFinite(v)) out[k] = { v, star: raw.endsWith("*") };
+    });
+  });
+  return out;
+}
+
+// somma la pioggia tra due date dello stesso anno, oggi tenuto a parte
+function accumula(jobs, res, da, a) {
+  const t = romeToday();
+  const sums = {}, counts = {}, today = {}, seen = new Set();
+  jobs.forEach((j, i) => {
+    if (!res[i]) return;
+    const dFrom = j.m === da.m ? da.d : 1;
+    const dTo = j.m === a.m ? a.d : new Date(j.y, j.m, 0).getDate();
+    const parts = Object.entries(res[i].stations || {});
+    parts.forEach(([id, str]) => {
+      const v = String(str).split(",");
+      const k = j.net + "|" + id;
+      for (let d = dFrom; d <= dTo && d <= v.length; d++) {
+        const n = parseFloat(v[d - 1]);
+        if (!Number.isFinite(n) || seen.has(k + "|" + j.m + "|" + d)) continue;
+        seen.add(k + "|" + j.m + "|" + d);
+        if (j.y === t.y && j.m === t.m && d === t.d) { today[k] = n; continue; }
+        sums[k] = (sums[k] ?? 0) + n;
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    });
+  });
+  return { sums, counts, today };
+}
+
+// cerca la stazione con tutti gli id con cui può essere salvata
+function cerca(mappa, st) {
+  for (const a of st.archIds) {
+    const v = mappa[st.source + "|" + a];
+    if (v !== undefined) return v;
+  }
+}
+
+// ----- Pioggia annua (somma archivio dal 1° gennaio + oggi) -----
+let annuo = null;
+async function caricaAnnuo() {
+  const t = romeToday();
+  const jobs = lavori("r", Array.from({ length: t.m }, (_, i) => [i + 1, t.y]));
+  const res = await aGruppi(jobs);
+  const fallite = new Set(jobs.filter((_, i) => !res[i]).map(j => j.net));
+  const ok = res.map((r, i) => fallite.has(jobs[i].net) ? null : r);   // un mese mancante falserebbe la somma
+  annuo = accumula(jobs, ok, { m:1, d:1 }, { m:t.m, d:t.d });
+  annuo.pastDays = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / 86400000);
+  disegna();
+}
+function valoreAnnuo(st) {
+  if (!annuo) return null;
+  const days = cerca(annuo.counts, st) ?? 0;
+  const oggi = cerca(annuo.today, st);
+  if (!days && oggi === undefined) return null;
+  if (annuo.pastDays && days <= annuo.pastDays * 0.9) return null;    // servono più del 90% dei giorni
+  return (cerca(annuo.sums, st) ?? 0) + (oggi ?? st.rainDaily ?? 0);
+}
+
+// =====================================================================
+// STATO MOSTRATO: live | archivio | playback
+// =====================================================================
+let modo = "live";
+let storico = null;   // { titolo, tipo, valore(st) -> {v, star} | null }
+let token = 0;
+
+function valoreCorrente(st) {
+  if (modo !== "live") {
+    const r = storico?.valore(st);
+    return r ? { v: r.v, star: r.star, tipo: storico.tipo } : null;
+  }
+  const k = $("variabile").value;
+  if (k === "rainYearly") return { v: valoreAnnuo(st), tipo: "rainY" };
+  if ((k === "wind" || k === "windGust") && windExcluded.has(st.id)) return null;
+  const tipo = k.startsWith("temp") ? "temp" : k.startsWith("hum") ? "hum" : k.startsWith("wind") ? "wind" : "rain";
+  return { v: st[k], tipo };
+}
+
+// =====================================================================
+// MAPPA, ZOOM E MARCATORI
+// =====================================================================
+const $ = id => document.getElementById(id);
+const vista = $("vista"), img = $("sfondo"), strato = $("marcatori");
+const cam = { s: 1, x: 0, y: 0 };
+let largh = 1000, alt = 1000, aperta = null;
+
+function adatta() {
+  cam.s = Math.min(innerWidth / largh, innerHeight / alt);
+  cam.x = (innerWidth - largh * cam.s) / 2;
+  cam.y = (innerHeight - alt * cam.s) / 2;
+  muovi();
+}
+function muovi() {
+  img.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.s})`;
+  strato.querySelectorAll(".st").forEach(el => {
+    el.style.left = cam.x + el.dataset.x * cam.s + "px";
+    el.style.top  = cam.y + el.dataset.y * cam.s + "px";
+  });
+  chiudiPopup();
+}
+img.onload = () => { largh = img.naturalWidth; alt = img.naturalHeight; adatta(); };
+img.onerror = () => { $("avviso").style.display = "block"; };
+
+function trova(chiave, cfg) {
+  return Object.values(dati).find(st =>
+    (!cfg.rete || st.source === cfg.rete) &&
+    [st.id, st.N, ...st.archIds].some(a => norm(a) === norm(chiave)));
+}
+
+function disegna() {
+  strato.innerHTML = "";
+  Object.entries(stazioni).forEach(([chiave, cfg]) => {
+    // in archivio la stazione serve anche se il live non risponde
+    const st = trova(chiave, cfg) ?? (modo !== "live" && cfg.rete
+      ? { source: cfg.rete, id: chiave, N: chiave, archIds: [chiave] } : null);
+    if (!st) return;
+    const r = valoreCorrente(st);
+    if (!r || r.v === null || r.v === undefined) return;
+
+    const el = document.createElement("div");
+    el.className = "st";
+    el.dataset.x = cfg.x;
+    el.dataset.y = cfg.y;
+    el.style.background = colore(r.tipo, r.v);
+
+    const b = document.createElement("b");
+    b.textContent = r.tipo === "rainY" ? Math.round(r.v) : r.v.toFixed(1);
+    const rete = document.createElement("small");
+    rete.textContent = r.star ? "*" : (SOURCE_LABELS[st.source] ?? "ALTRO");
+    el.append(b, rete);
+
+    const dir = gradi(st.windDir);
+    if (modo === "live" && r.tipo === "wind" && dir !== null) {
+      const f = document.createElement("span");
+      f.className = "freccia";
+      f.style.transform = `rotate(${(dir + 180) % 360}deg)`;   // punta dove va il vento
+      el.append(f);
+    }
+    el.addEventListener("click", e => { e.stopPropagation(); apriPopup(el, st, cfg, r); });
+    strato.append(el);
+    el.style.left = cam.x + cfg.x * cam.s + "px";
+    el.style.top  = cam.y + cfg.y * cam.s + "px";
+  });
+  $("etichetta").style.display = modo === "live" ? "none" : "block";
+  $("etichetta").textContent = storico?.titolo ?? "";
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function apriPopup(el, st, cfg, r) {
+  const nome = cfg.nome ?? st.N;
+  const sel = $("variabile");
+  const titolo = modo === "live" ? sel.options[sel.selectedIndex].text : storico.titolo;
+  const f = v => v == null ? "—" : v.toFixed(1);
+  let extra = "";
+  if (modo === "live" && r.tipo === "temp") extra = `Max: ${f(st.tempHigh)}° - Min: ${f(st.tempLow)}°`;
+  if (modo === "live" && r.tipo === "hum") extra = `Max: ${f(st.humHigh)}% - Min: ${f(st.humLow)}%`;
+  const dir = gradi(st.windDir);
+  if (modo === "live" && r.tipo === "wind" && dir !== null) extra = `Da ${cardinali[Math.round(dir / 22.5) % 16]} (${Math.round(dir)}°)`;
+
+  const url = "gauges.html?" + new URLSearchParams({ station: st.id, source: st.source, name: nome });
+  const p = $("popup");
+  p.innerHTML = `<button class="chiudi">×</button>
+    <div style="font-weight:700">${esc(nome)}</div>
+    <div style="font-size:12px;opacity:.7">Fonte: ${esc(st.source)}</div>
+    <div style="font-size:12px;opacity:.7">${esc(titolo)}</div>
+    <div style="font-size:30px;font-weight:800">${f(r.v)}${UNITA[r.tipo]}</div>
+    <div style="font-size:12px">${esc(extra)}</div>
+    <button class="gauges" style="margin-top:6px;border:none;border-radius:6px;background:#bebebe;color:#fff;padding:4px 14px;font-weight:600;cursor:pointer">📊 Gauges</button>`;
+  p.querySelector(".chiudi").onclick = chiudiPopup;
+  p.querySelector(".gauges").onclick = () => window.open(url, "gaugesWindow");
+  p.style.display = "block";
+  const b = el.getBoundingClientRect(), meta = p.offsetWidth / 2;
+  p.style.left = Math.min(Math.max(b.left + b.width / 2, meta + 5), innerWidth - meta - 5) + "px";
+  p.style.top = Math.max(b.top - 8, p.offsetHeight + 5) + "px";
+  aperta = st;
+}
+function chiudiPopup() { $("popup").style.display = "none"; aperta = null; }
+
+// ----- trascinamento, pizzico, rotella, coordinate -----
+const dita = new Map();
+let spostato = 0, trovaCoord = false;
+
+function zoom(fattore, px, py) {
+  const s = Math.min(8, Math.max(0.1, cam.s * fattore));
+  cam.x = px - (px - cam.x) * s / cam.s;
+  cam.y = py - (py - cam.y) * s / cam.s;
+  cam.s = s;
+  muovi();
+}
+vista.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+vista.addEventListener("pointerdown", e => {
+  if (e.target.closest(".st")) return;
+  if (!dita.size) spostato = 0;
+  dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
+});
+addEventListener("pointermove", e => {
+  const prima = dita.get(e.pointerId);
+  if (!prima) return;
+  const ora = { x: e.clientX, y: e.clientY };
+  spostato += Math.abs(ora.x - prima.x) + Math.abs(ora.y - prima.y);
+  if (dita.size === 1) {
+    cam.x += ora.x - prima.x; cam.y += ora.y - prima.y;
+    dita.set(e.pointerId, ora);
+    muovi();
+  } else {
+    const altro = [...dita].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot(prima.x - altro.x, prima.y - altro.y);
+    const d1 = Math.hypot(ora.x - altro.x, ora.y - altro.y);
+    dita.set(e.pointerId, ora);
+    if (d0) zoom(d1 / d0, (ora.x + altro.x) / 2, (ora.y + altro.y) / 2);
+  }
+});
+["pointerup","pointercancel"].forEach(t => addEventListener(t, e => dita.delete(e.pointerId)));
+vista.addEventListener("click", e => {
+  if (spostato > 6 || e.target.closest(".st")) return;
+  chiudiPopup();
+  if (trovaCoord) {
+    const x = Math.round((e.clientX - cam.x) / cam.s), y = Math.round((e.clientY - cam.y) / cam.s);
+    prompt("Copia nel const stazioni:", `"ID": { x: ${x}, y: ${y} },`);
+  }
+});
+$("coordinate").onclick = () => {
+  trovaCoord = !trovaCoord;
+  $("coordinate").style.background = trovaCoord ? "#ffe08a" : "#fff";
+};
+// In console: elencoStazioni() mostra id e rete di tutte le stazioni caricate
+function elencoStazioni() {
+  console.table(Object.values(dati).map(s => ({ id: s.id, nome: s.N, rete: s.source })));
+}
+
+// =====================================================================
+// MENU ARCHIVIO
+// =====================================================================
+const MESI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+const NOMI = { tmax:"Temp. max", tmin:"Temp. min", tmean:"Temp. media", rain:"Pioggia",
+  accY:"Accumulo annuo", accM:"Accumulo mensile", accYto:"Accumulo annuo al", accMto:"Accumulo mensile al" };
+const adesso = romeToday();
+
+function opzione(sel, v, testo) { sel.add(new Option(testo, v)); }
+MESI.forEach((m, i) => opzione($("arcMonth"), i + 1, m));
+for (let y = adesso.y; y >= 2002; y--) opzione($("arcYear"), y, y);
+$("arcMonth").value = adesso.m;
+function giorni() {
+  const n = new Date($("arcYear").value, $("arcMonth").value, 0).getDate();
+  const tieni = Math.min(Number($("arcDay").value) || adesso.d, n);
+  $("arcDay").innerHTML = "";
+  for (let d = 1; d <= n; d++) opzione($("arcDay"), d, d);
+  $("arcDay").value = tieni;
+}
+giorni();
+
+async function mostraArchivio() {
+  fermaPlayback();
+  const mio = ++token;
+  const what = $("arcWhat").value;
+  const day = +$("arcDay").value, month = +$("arcMonth").value, year = +$("arcYear").value;
+  const acc = what.startsWith("acc");
+  const gg = String(day).padStart(2, "0") + "/" + String(month).padStart(2, "0") + "/" + year;
+  const quando = what === "accY" ? year : what === "accM" ? gg.slice(3) : gg;
+
+  modo = "archivio";
+  storico = { titolo: NOMI[what] + " · " + quando, tipo: "temp", valore: () => null };
+  $("arcNote").textContent = "Caricamento…";
+  chiudiPopup();
+  disegna();
+
+  let jobs, res;
+  if (!acc) {
+    jobs = lavori(what === "rain" ? "r" : "t", [[month, year]]);
+    res = await aGruppi(jobs);
+    if (mio !== token) return;
+    const v = estraiGiorno(jobs, res, what, day, month, year);
+    storico.tipo = what === "rain" ? "rain" : "temp";
+    storico.valore = st => {
+      const trovato = cerca(v, st);
+      if (trovato) return trovato;
+      // oggi l'archivio non è ancora completo: uso il dato attuale
+      if (day === adesso.d && month === adesso.m && year === adesso.y) {
+        const live = { tmax: st.tempHigh, tmin: st.tempLow, tmean: st.tempMean, rain: st.rainDaily }[what];
+        if (live != null) return { v: live };
+      }
+      return null;
+    };
+  } else {
+    const annuale = what === "accY" || what === "accYto";
+    const da = { m: annuale ? 1 : month, d: 1 };
+    const a = what === "accY" ? { m: 12, d: 31 }
+            : what === "accM" ? { m: month, d: new Date(year, month, 0).getDate() }
+            : { m: month, d: day };
+    const mesi = [];
+    for (let m = da.m; m <= a.m; m++) {
+      if (year === adesso.y && m > adesso.m) break;
+      mesi.push([m, year]);
+    }
+    jobs = lavori("r", mesi);
+    res = await aGruppi(jobs);
+    if (mio !== token) return;
+    const tot = accumula(jobs, res, da, a);
+    const periodo = Math.round((Date.UTC(year, a.m - 1, a.d) - Date.UTC(year, da.m - 1, 1)) / 86400000) + 1;
+    const minimi = what === "accY" ? 330 : what === "accM" ? 15
+                 : Math.ceil(periodo * (annuale ? 330 / 365 : 15 / 30));
+    const oggiN = adesso.m * 100 + adesso.d;
+    const conOggi = year === adesso.y && oggiN >= da.m * 100 + 1 && oggiN <= a.m * 100 + a.d;
+    storico.tipo = annuale ? "rainY" : "rainM";
+    storico.valore = st => {
+      const base = cerca(tot.sums, st);
+      let totale = base, n = cerca(tot.counts, st) ?? 0;
+      if (conOggi) {
+        let oggi = cerca(tot.today, st);
+        if (oggi === undefined && st.rainDaily != null) oggi = st.rainDaily;
+        if (oggi !== undefined) { totale = (base ?? 0) + oggi; n++; }
+      }
+      return (totale === undefined || n < minimi) ? null : { v: totale };
+    };
+  }
+  $("arcNote").textContent = res.every(r => !r) ? "Archivio non raggiungibile" : "Dati caricati";
+  disegna();
+}
+
+function aggiornaCampi() {
+  const w = $("arcWhat").value;
+  $("arcDay").style.display = (w === "accY" || w === "accM") ? "none" : "";
+  $("arcMonth").style.display = w === "accY" ? "none" : "";
+}
+["arcDay","arcMonth","arcYear","arcWhat"].forEach(id => $(id).onchange = () => {
+  if (id === "arcMonth" || id === "arcYear") giorni();
+  aggiornaCampi();
+  mostraArchivio();
+});
+$("arcShow").onclick = mostraArchivio;
+
+function tornaLive() {
+  fermaPlayback();
+  token++;
+  modo = "live";
+  storico = null;
+  chiudiPopup();
+  disegna();
+}
+$("arcLive").onclick = tornaLive;
+$("pbLive").onclick = tornaLive;
+$("variabile").onchange = tornaLive;
+
+// =====================================================================
+// PLAYBACK GIORNALIERO
+// =====================================================================
+const iso = d => d.toISOString().slice(0, 10);
+const oggiUTC = new Date(Date.UTC(adesso.y, adesso.m - 1, adesso.d));
+$("pbTo").value = iso(new Date(oggiUTC - 86400000));
+$("pbFrom").value = iso(new Date(oggiUTC - 15 * 86400000));
+let pb = null, timer = null;
+
+function fermaPlayback() {
+  clearInterval(timer);
+  timer = null;
+  $("pbPlay").textContent = "▶ Play";
+}
+
+async function preparaPlayback() {
+  fermaPlayback();
+  const what = $("pbWhat").value;
+  const da = new Date($("pbFrom").value), a = new Date($("pbTo").value);
+  if (isNaN(da) || isNaN(a) || da > a || (a - da) / 86400000 > 366) {
+    $("pbNote").textContent = "Scegli un periodo valido (massimo un anno)";
+    return false;
+  }
+  const mio = ++token;
+  $("pbNote").textContent = "Caricamento…";
+  const date = [], mesi = new Map();
+  for (let t = +da; t <= +a; t += 86400000) {
+    const d = new Date(t);
+    const x = { d: d.getUTCDate(), m: d.getUTCMonth() + 1, y: d.getUTCFullYear() };
+    date.push(x);
+    mesi.set(x.y + "-" + x.m, [x.m, x.y]);
+  }
+  const jobs = lavori(what === "rain" ? "r" : "t", [...mesi.values()]);
+  const res = await aGruppi(jobs);
+  if (mio !== token) return false;
+  if (res.every(r => !r)) { $("pbNote").textContent = "Archivio non raggiungibile"; return false; }
+  pb = { what, date, jobs, res };
+  $("pbSlider").max = date.length - 1;
+  $("pbSlider").value = 0;
+  fotogramma(0);
+  return true;
+}
+
+function fotogramma(i) {
+  const x = pb.date[i];
+  const v = estraiGiorno(pb.jobs, pb.res, pb.what, x.d, x.m, x.y);
+  const gg = String(x.d).padStart(2, "0") + "/" + String(x.m).padStart(2, "0") + "/" + x.y;
+  modo = "playback";
+  storico = { titolo: NOMI[pb.what] + " · " + gg, tipo: pb.what === "rain" ? "rain" : "temp",
+              valore: st => cerca(v, st) ?? null };
+  $("pbSlider").value = i;
+  $("pbNote").textContent = gg + "  (" + (i + 1) + "/" + pb.date.length + ")";
+  chiudiPopup();
+  disegna();
+}
+
+$("pbPlay").onclick = async () => {
+  if (timer) return fermaPlayback();
+  if ((!pb || modo !== "playback") && !(await preparaPlayback())) return;
+  if (+$("pbSlider").value >= pb.date.length - 1) fotogramma(0);
+  $("pbPlay").textContent = "⏸ Pausa";
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const i = +$("pbSlider").value + 1;
+    if (i >= pb.date.length) return fermaPlayback();
+    fotogramma(i);
+  }, +$("pbSpeed").value);
+};
+$("pbSlider").oninput = () => { fermaPlayback(); if (pb) fotogramma(+$("pbSlider").value); };
+$("pbSpeed").onchange = () => { if (timer) { fermaPlayback(); $("pbPlay").click(); } };
+["pbWhat","pbFrom","pbTo"].forEach(id => $(id).onchange = () => { pb = null; preparaPlayback(); });
+
+function apriPannello(id) {
+  const apri = $(id).style.display !== "block";
+  $("menuArchivio").style.display = $("menuPlayback").style.display = "none";
+  if (apri) $(id).style.display = "block";
+}
+$("btnArchivio").onclick = () => apriPannello("menuArchivio");
+$("btnPlayback").onclick = () => apriPannello("menuPlayback");
+
+// =====================================================================
+// AVVIO
+// =====================================================================
+$("aggiorna").onclick = () => { caricaTutto(); caricaAnnuo(); };
+addEventListener("resize", adatta);
+img.src = IMMAGINE;
+caricaTutto();
+caricaAnnuo();
+setInterval(caricaTutto, 300000);
+setInterval(caricaAnnuo, 900000);
+</script>
+</body>
+</html>
