@@ -872,7 +872,7 @@ pitchToggle.addEventListener("click", () => {
   // 👇 nuovo: cambia forma marker (goccia in 3D, pallino in piatta)
   map.setLayoutProperty('stations-marker', 'icon-anchor', is3D ? 'bottom' : 'center');
   map.setLayoutProperty('stations-marker', 'text-anchor', is3D ? 'bottom' : 'center');
-  map.setLayoutProperty('stations-marker', 'text-offset', is3D ? [0, -2.2] : [0, 0]);
+    map.setLayoutProperty('stations-marker', 'text-offset', pin ? [0, -2.2 * sc] : FLAT_TEXT_OFFSET);
 
   updateLayer();
 });
@@ -1272,6 +1272,7 @@ function parseWindDir(d) {
 function windDirLabel(deg) {
   return windCardinals[Math.round(deg / 22.5) % 16];
 }
+const FLAT_TEXT_OFFSET = [0, 0.5];   // abbassa il blocco numero + rete; prova 0.3 – 0.7
 function getIconSizeExpr(scale = 1) {
   const m = isMobileScreen;
   return [
@@ -1488,7 +1489,7 @@ function updateLayer() {
     map.setLayoutProperty('stations-marker', 'icon-size', getIconSizeExpr(sc));
     map.setLayoutProperty('stations-marker', 'icon-anchor', pin ? 'bottom' : 'center');
     map.setLayoutProperty('stations-marker', 'text-anchor', pin ? 'bottom' : 'center');
-    map.setLayoutProperty('stations-marker', 'text-offset', pin ? [0, -2.2 * sc] : [0, 0]);
+      map.setLayoutProperty('stations-marker', 'text-offset', is3D ? [0, -2.2] : FLAT_TEXT_OFFSET);
     // col vento l'icona ruota con la mappa (direzione geografica)
     map.setLayoutProperty('stations-marker', 'icon-rotation-alignment', isWind ? 'map' : 'viewport');
 
@@ -2825,6 +2826,7 @@ map.addLayer({
   type: 'symbol',
   source: 'weather-stations',
 layout: {
+  'text-offset': FLAT_TEXT_OFFSET,
   'text-line-height': 1.1,
   'icon-image': ['get', 'icon'],
   'icon-rotate': ['get', 'rot'],              // NUOVO
