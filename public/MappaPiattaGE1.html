@@ -21,7 +21,10 @@
       border-right:6px solid transparent;border-bottom:11px solid #222;}
   .box{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);}
   select,button,input{font-family:inherit;font-size:13px;}
+    /* TEMPORANEO: riquadro coordinate */
+  #posMouse{position:fixed;top:10px;left:10px;z-index:10;padding:6px 10px;font-size:12px;pointer-events:none;}
   #variabile{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:10;border:none;
+
       padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;}
   #strumenti{position:fixed;left:10px;bottom:14px;z-index:10;display:flex;gap:8px;}
   .tasto{width:50px;height:50px;border:none;cursor:pointer;font-size:22px;padding:0;}
@@ -64,6 +67,7 @@
 <div id="etichetta" class="box"></div>
 <div id="avviso" class="box">Immagine "Genova-Recco-CampoLigure.png" non trovata: mettila nella stessa cartella di questo file.</div>
 <div id="popup" class="box"></div>
+<div id="posMouse" class="box">x: – · y: –</div> <!-- TEMPORANEO -->
 
 <div id="strumenti">
   <button class="tasto box" id="aggiorna" title="Aggiorna">🔄</button>
@@ -586,16 +590,13 @@ function chiudiPopup() { $("popup").style.display = "none"; aperta = null; }
 
 // ----- trascinamento, pizzico, rotella, coordinate -----
 const dita = new Map();
+// TEMPORANEO: coordinate del mouse in pixel dell'immagine originale
+addEventListener("pointermove", e => {
+  const x = Math.round((e.clientX - cam.x) / cam.s), y = Math.round((e.clientY - cam.y) / cam.s);
+  const dentro = x >= 0 && y >= 0 && x <= largh && y <= alt;
+  $("posMouse").textContent = dentro ? `x: ${x} · y: ${y}` : "fuori dall'immagine";
+});
 let spostato = 0, trovaCoord = false;
-
-function zoom(fattore, px, py) {
-  const s = Math.min(8, Math.max(0.1, cam.s * fattore));
-  cam.x = px - (px - cam.x) * s / cam.s;
-  cam.y = py - (py - cam.y) * s / cam.s;
-  cam.s = s;
-  muovi();
-}
-vista.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 vista.addEventListener("pointerdown", e => {
   if (e.target.closest(".st")) return;
   if (!dita.size) spostato = 0;
@@ -615,7 +616,6 @@ addEventListener("pointermove", e => {
     const d0 = Math.hypot(prima.x - altro.x, prima.y - altro.y);
     const d1 = Math.hypot(ora.x - altro.x, ora.y - altro.y);
     dita.set(e.pointerId, ora);
-    if (d0) zoom(d1 / d0, (ora.x + altro.x) / 2, (ora.y + altro.y) / 2);
   }
 });
 ["pointerup","pointercancel"].forEach(t => addEventListener(t, e => dita.delete(e.pointerId)));
