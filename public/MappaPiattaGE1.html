@@ -148,15 +148,19 @@ const stazioni = {
   "Prato": { x: 1187, y: 469, rete: "Comune di Genova", nome: "Prato" },
   "Sampierdarena": { x: 777, y: 621, rete: "Comune di Genova", nome: "Sampierdarena" },
   "Pino Sottano": { x: 1050, y: 431, rete: "Comune di Genova", nome: "Pino Sottano" },
+  "Borzoli": { x: 741, y: 521, rete: "Comune di Genova", nome: "Borzoli" },
   "S. Cosimo di Struppa": { x: 1221, y: 443, rete: "Comune di Genova", nome: "S. Cosimo di Struppa" },
   "Genova S.Eusebio": { x: 1081, y: 518, rete: "LIMET", nome: "Genova S.Eusebio" },
   "Genova Corso De Stefanis": { x: 973, y: 596, rete: "LIMET", nome: "Genova Corso De Stefanis" },
   "Genova Quezzi": { x: 1076, y: 602, rete: "LIMET", nome: "Genova Quezzi" },
   "Genova Oregina": { x: 904, y: 594, rete: "LIMET", nome: "Genova Oregina" },
   "Genova WTC": { x: 828, y: 648, rete: "LIMET", nome: "Genova WTC" },
+  "Genova Erzelli": { x: 706, y: 609, rete: "LIMET", nome: "Genova Erzelli" },
+  "Genova Borzoli": { x: 681, y: 566, rete: "LIMET", nome: "Genova Borzoli" },
   "Genova Sant'Eusebio": { x: 1087, y: 481, rete: "IGNORETE", nome: "Genova Sant'Eusebio" },
   "Genova - Ponte Parodi": { x: 887, y: 630, rete: "IGNORETE", nome: "Genova - Ponte Parodi" },
   "Genova Staglieno": { x: 993, y: 563, rete: "IGNORETE", nome: "Genova Staglieno" },
+  "Genova Centro": { x: 930, y: 650, rete: "IGNORETE", nome: "Genova Centro" },
   "Via delle Baracche": { x: 921, y: 517, rete: "ACRONET", nome: "Via delle Baracche" },
   "Porto Antico Genova": { x: 897, y: 668, rete: "ACRONET", nome: "Porto Antico Genova" },
   // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
@@ -208,8 +212,8 @@ const excludedStations = new Set(["Cambi� di Gambarana","Vigolzone","Milano Ca
   "Frontignano di Barbariga","Valvarrone loc. Vestreno"]);
 const windExcluded = new Set(["IGENOA2897"]);
 
-const SOURCE_LABELS = { "OMIRL":"OM","LIMET":"LM","DMA":"DM","IGNORETE":"IG","ACRONET":"AC",
-  "Comune di Genova":"GE","Parco di Portofino":"PO","AERIS":"AE","Wunderground":"WU","WeatherLink":"WL" };
+const SOURCE_LABELS = { "OMIRL":"OMIRL","LIMET":"LIMET","DMA":"DMA","IGNORETE":"IGNO","ACRONET":"ACRO",
+  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER","WeatherLink":"WL" };
 
 // =====================================================================
 // DATI LIVE
