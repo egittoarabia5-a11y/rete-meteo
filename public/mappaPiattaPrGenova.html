@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Mappa piatta Genova</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#dfe6ea;font-family:Inter,Arial,sans-serif;}
   #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
@@ -14,7 +14,8 @@
       border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
       display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
       text-shadow:none;}
-  .st b{font-size:19px;font-weight:400 !important;letter-spacing:-.3px;}
+  .st b{font-kerning:none;font-variant-numeric:proportional-nums;
+      font-feature-settings:"kern" 0,"calt" 0;text-rendering:optimizeSpeed;font-weight:500 !important;}
   .st small{font-size:6px;font-weight:400 !important;margin-top:-1px;letter-spacing:.3px;}
   .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
   .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
@@ -130,9 +131,43 @@ const stazioni = {
   "IGENOA3080": { x: 1060, y: 726, rete: "Wunderground", nome: "Genova Boccadasse" },
   "IGENOA3135": { x: 1179, y: 590, rete: "Wunderground", nome: "Genova S. Desiderio" },
   "IGENOA2728": { x: 1023, y: 633, rete: "Wunderground", nome: "Genova Via Amarena" },
+  "IGENOA3082": { x: 1089, y: 403, rete: "Wunderground", nome: "Geirato" },
+  "IGENOA3184": { x: 1120, y: 466, rete: "Wunderground", nome: "Genova Doria" },
+  "IGENOA2933": { x: 1143, y: 491, rete: "Wunderground", nome: "Genova Serino" },
+  "IGENOA3138": { x: 1024, y: 391, rete: "Wunderground", nome: "Genova Pino" },
+  "IGENOA2865": { x: 848, y: 556, rete: "Wunderground", nome: "Genova Granarolo" },
   "S. Martino": { x: 1052, y: 672, rete: "Comune di Genova", nome: "S. Martino" },
   "PREMA": { x: 1167, y: 623, rete: "OMIRL", nome: "Premanico" },
+  "CRETO": { x: 1168, y: 363, rete: "OMIRL", nome: "Creto" },
+  "CFUNZ": { x: 970, y: 697, rete: "OMIRL", nome: "Genova Centro Funzionale" },
+  "RIGHI": { x: 927, y: 556, rete: "OMIRL", nome: "Genova Righi" },
+  "GEQUE": { x: 1047, y: 573, rete: "OMIRL", nome: "Genova Quezzi" },
+  "STILA": { x: 1311, y: 752, rete: "OMIRL", nome: "Sant'Ilario" },
+  "FFRES": { x: 1440, y: 675, rete: "OMIRL", nome: "Fontana Fresca" },
   "Bavari": { x: 1202, y: 543, rete: "Comune di Genova", nome: "Bavari" },
+  "Quarto": { x: 1123, y: 711, rete: "Comune di Genova", nome: "Quarto" },
+  "Nervi": { x: 1266, y: 756, rete: "Comune di Genova", nome: "Nervi" },
+  "Prato": { x: 1187, y: 469, rete: "Comune di Genova", nome: "Prato" },
+  "Sampierdarena": { x: 777, y: 621, rete: "Comune di Genova", nome: "Sampierdarena" },
+  "Pino Sottano": { x: 1050, y: 431, rete: "Comune di Genova", nome: "Pino Sottano" },
+  "Borzoli": { x: 741, y: 521, rete: "Comune di Genova", nome: "Borzoli" },
+  "S. Cosimo di Struppa": { x: 1221, y: 443, rete: "Comune di Genova", nome: "S. Cosimo di Struppa" },
+  "Genova S.Eusebio": { x: 1081, y: 518, rete: "LIMET", nome: "Genova S.Eusebio" },
+  "Genova Corso De Stefanis": { x: 973, y: 596, rete: "LIMET", nome: "Genova Corso De Stefanis" },
+  "Genova Quezzi": { x: 1076, y: 602, rete: "LIMET", nome: "Genova Quezzi" },
+  "Genova Oregina": { x: 904, y: 594, rete: "LIMET", nome: "Genova Oregina" },
+  "Genova WTC": { x: 828, y: 648, rete: "LIMET", nome: "Genova WTC" },
+  "Genova Erzelli": { x: 706, y: 609, rete: "LIMET", nome: "Genova Erzelli" },
+  "Genova Borzoli": { x: 681, y: 566, rete: "LIMET", nome: "Genova Borzoli" },
+  "Genova Nervi": { x: 1234, y: 771, rete: "LIMET", nome: "Genova Nervi" },
+  "Genova Sant'Eusebio": { x: 1087, y: 481, rete: "IGNORETE", nome: "Genova Sant'Eusebio" },
+  "Genova Quinto al Mare": { x: 1192, y: 757, rete: "IGNORETE", nome: "Genova Quinto al Mare" },
+  "Genova - Ponte Parodi": { x: 887, y: 630, rete: "IGNORETE", nome: "Genova - Ponte Parodi" },
+  "Genova Staglieno": { x: 993, y: 563, rete: "IGNORETE", nome: "Genova Staglieno" },
+  "Bogliasco - Loc Pianello": { x: 1353, y: 764, rete: "IGNORETE", nome: "Bogliasco - Loc Pianello" },
+  "Genova Centro": { x: 930, y: 650, rete: "IGNORETE", nome: "Genova Centro" },
+  "Via delle Baracche": { x: 921, y: 517, rete: "ACRONET", nome: "Via delle Baracche" },
+  "Porto Antico Genova": { x: 897, y: 668, rete: "ACRONET", nome: "Porto Antico Genova" },
   // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
   // "Genova Righi": { x: 420, y: 310, rete: "AERIS" },
 };
@@ -182,8 +217,8 @@ const excludedStations = new Set(["Cambi� di Gambarana","Vigolzone","Milano Ca
   "Frontignano di Barbariga","Valvarrone loc. Vestreno"]);
 const windExcluded = new Set(["IGENOA2897"]);
 
-const SOURCE_LABELS = { "OMIRL":"OM","LIMET":"LM","DMA":"DM","IGNORETE":"IG","ACRONET":"AC",
-  "Comune di Genova":"GE","Parco di Portofino":"PO","AERIS":"AE","Wunderground":"WU","WeatherLink":"WL" };
+const SOURCE_LABELS = { "OMIRL":"OMIRL","LIMET":"LIMET","DMA":"DMA","IGNORETE":"IGNO","ACRONET":"ACRO",
+  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER","WeatherLink":"WL" };
 
 // =====================================================================
 // DATI LIVE
@@ -321,8 +356,8 @@ function scala(v, soglie, ultimo) {
 function coloreTemp(v) {
   if (v === 0) return "#539eb0";
   return scala(v, [[-15,"#f54dff"],[-10,"#c65bff"],[-8,"#9650ff"],[-6,"#775ae9"],[-4,"#4d54ff"],[-2,"#1f7eb9"],
-    [0,"#539eb0"],[2,"#67bac8"],[4,"#5ac5ba"],[6,"#489c7e"],[8,"#3b9459"],[10,"#378537"],[12,"#51a31b"],
-    [14,"#6fbf32"],[16,"#98cc4a"],[18,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
+    [0,"#539eb0"],[5,"#5ac5ba"],[11,"#378537"],
+    [15,"#6fbf32"],[20,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
     [28,"#d14f4f"],[30,"#b05151"],[32,"#994848"],[34,"#743e3e"],[36,"#b874ac"],[38,"#ea7bea"],[40,"#725872"],
     [42,"#747474"],[44,"#5a433e"],[46,"#785c55"]], "#9b8987");
 }

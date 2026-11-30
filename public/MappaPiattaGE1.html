@@ -142,7 +142,7 @@ const stazioni = {
   "CFUNZ": { x: 970, y: 697, rete: "OMIRL", nome: "Genova Centro Funzionale" },
   "RIGHI": { x: 927, y: 556, rete: "OMIRL", nome: "Genova Righi" },
   "GEQUE": { x: 1047, y: 573, rete: "OMIRL", nome: "Genova Quezzi" },
-  "STILA": { x: 1328, y: 760, rete: "OMIRL", nome: "Sant'Ilario" },
+  "STILA": { x: 1311, y: 752, rete: "OMIRL", nome: "Sant'Ilario" },
   "FFRES": { x: 1440, y: 675, rete: "OMIRL", nome: "Fontana Fresca" },
   "Bavari": { x: 1202, y: 543, rete: "Comune di Genova", nome: "Bavari" },
   "Quarto": { x: 1123, y: 711, rete: "Comune di Genova", nome: "Quarto" },
@@ -161,7 +161,7 @@ const stazioni = {
   "Genova Borzoli": { x: 681, y: 566, rete: "LIMET", nome: "Genova Borzoli" },
   "Genova Nervi": { x: 1234, y: 771, rete: "LIMET", nome: "Genova Nervi" },
   "Genova Sant'Eusebio": { x: 1087, y: 481, rete: "IGNORETE", nome: "Genova Sant'Eusebio" },
-  "Genova Quinto al Mare": { x: 1201, y: 764, rete: "IGNORETE", nome: "Genova Quinto al Mare" },
+  "Genova Quinto al Mare": { x: 1192, y: 757, rete: "IGNORETE", nome: "Genova Quinto al Mare" },
   "Genova - Ponte Parodi": { x: 887, y: 630, rete: "IGNORETE", nome: "Genova - Ponte Parodi" },
   "Genova Staglieno": { x: 993, y: 563, rete: "IGNORETE", nome: "Genova Staglieno" },
   "Bogliasco - Loc Pianello": { x: 1353, y: 764, rete: "IGNORETE", nome: "Bogliasco - Loc Pianello" },
@@ -356,8 +356,8 @@ function scala(v, soglie, ultimo) {
 function coloreTemp(v) {
   if (v === 0) return "#539eb0";
   return scala(v, [[-15,"#f54dff"],[-10,"#c65bff"],[-8,"#9650ff"],[-6,"#775ae9"],[-4,"#4d54ff"],[-2,"#1f7eb9"],
-    [0,"#539eb0"],[2,"#67bac8"],[4,"#5ac5ba"],[6,"#489c7e"],[8,"#3b9459"],[10,"#378537"],[12,"#51a31b"],
-    [14,"#6fbf32"],[16,"#98cc4a"],[18,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
+    [0,"#539eb0"],[5,"#5ac5ba"],[11,"#378537"],
+    [15,"#6fbf32"],[20,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
     [28,"#d14f4f"],[30,"#b05151"],[32,"#994848"],[34,"#743e3e"],[36,"#b874ac"],[38,"#ea7bea"],[40,"#725872"],
     [42,"#747474"],[44,"#5a433e"],[46,"#785c55"]], "#9b8987");
 }
