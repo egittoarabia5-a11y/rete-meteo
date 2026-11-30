@@ -14,10 +14,8 @@
       border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
       display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
       text-shadow:none;}
-  .st b{font-family:Inter,Arial,sans-serif;font-size:16.5px;font-weight:700 !important;
-      letter-spacing:0;line-height:1.1;color:rgba(255,255,255,.9);
-      -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
-  @media (max-width:767px){ .st b{font-size:15px;color:rgba(245,245,245,.9);} }
+  .st b{font-kerning:none;font-variant-numeric:proportional-nums;
+      font-feature-settings:"kern" 0,"calt" 0;text-rendering:optimizeSpeed;}
   .st small{font-size:6px;font-weight:400 !important;margin-top:-1px;letter-spacing:.3px;}
   .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
   .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
