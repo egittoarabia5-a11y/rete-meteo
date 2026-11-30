@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Mappa piatta Genova</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#dfe6ea;font-family:Inter,Arial,sans-serif;}
   #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
@@ -14,7 +14,10 @@
       border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
       display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
       text-shadow:none;}
-  .st b{font-size:19px;font-weight:400 !important;letter-spacing:-.3px;}
+  .st b{font-family:Inter,Arial,sans-serif;font-size:16.5px;font-weight:700 !important;
+      letter-spacing:0;line-height:1.1;color:rgba(255,255,255,.9);
+      -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}
+  @media (max-width:767px){ .st b{font-size:15px;color:rgba(245,245,245,.9);} }
   .st small{font-size:6px;font-weight:400 !important;margin-top:-1px;letter-spacing:.3px;}
   .freccia{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;}
   .freccia::after{content:"";position:absolute;left:-6px;top:-31px;border-left:6px solid transparent;
@@ -130,6 +133,7 @@ const stazioni = {
   "IGENOA3080": { x: 1060, y: 726, rete: "Wunderground", nome: "Genova Boccadasse" },
   "IGENOA3135": { x: 1179, y: 590, rete: "Wunderground", nome: "Genova S. Desiderio" },
   "IGENOA2728": { x: 1023, y: 633, rete: "Wunderground", nome: "Genova Via Amarena" },
+  "IGENOA3082": { x: 1089, y: 403, rete: "Wunderground", nome: "Geirato" },
   "S. Martino": { x: 1052, y: 672, rete: "Comune di Genova", nome: "S. Martino" },
   "PREMA": { x: 1167, y: 623, rete: "OMIRL", nome: "Premanico" },
   "CRETO": { x: 1168, y: 363, rete: "OMIRL", nome: "Creto" },
@@ -139,6 +143,7 @@ const stazioni = {
   "Quarto": { x: 1123, y: 711, rete: "Comune di Genova", nome: "Quarto" },
   "Nervi": { x: 1266, y: 756, rete: "Comune di Genova", nome: "Nervi" },
   "Prato": { x: 1187, y: 469, rete: "Comune di Genova", nome: "Prato" },
+  "Pino Sottano": { x: 1050, y: 431, rete: "Comune di Genova", nome: "Pino Sottano" },
   "S. Cosimo di Struppa": { x: 1221, y: 443, rete: "Comune di Genova", nome: "S. Cosimo di Struppa" },
   // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
   // "Genova Righi": { x: 420, y: 310, rete: "AERIS" },
