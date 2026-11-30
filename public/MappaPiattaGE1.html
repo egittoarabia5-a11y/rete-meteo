@@ -10,10 +10,25 @@
   #vista{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;}
   #sfondo{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none;}
   #marcatori{position:absolute;left:0;top:0;}
-  .st{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:46px;height:37px;border-radius:50%;
-      border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);color:#fff;cursor:pointer;
-      display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;
-      text-shadow:none;}
+.st{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  box-sizing:border-box;
+  width:46px;
+  height:37px;
+  border-radius:50%;
+  border:3px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.35);
+  color:#fff;
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  line-height:1;
+  text-shadow:none;
+  opacity:.85;
+}
   .st b{font-kerning:none;font-variant-numeric:proportional-nums;
       font-feature-settings:"kern" 0,"calt" 0;text-rendering:optimizeSpeed;font-weight:500 !important;}
   .st small{font-size:6px;font-weight:400 !important;margin-top:-1px;letter-spacing:.3px;}
