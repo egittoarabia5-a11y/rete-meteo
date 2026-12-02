@@ -1236,6 +1236,103 @@ return {
           : isAnom ? (value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1)) : value.toFixed(1))
       : ""
 }; 
+}
+// ================= RETE PERSONALE =================
+// giorno: "AAAA-MM-GG"
+// tipo: "tmax" | "tmin" | "tmean" | "rain"
+// dato: °C per le temperature, mm per la pioggia
+const Registrazioni_Personali = [
+  { nome: "Registrazione 1", giorno: "2025-10-28", tipo: "tmin",
+    lat: 44.4117, lon: 8.9799, alt: 81, dato: 9.6 },
+  // { nome: "...", giorno: "2026-12-03", tipo: "rain",
+  //   lat: 44.40, lon: 8.95, alt: 120, dato: 12.5 },
+];
+
+const PERS_LABEL = "AMAT.";
+
+function getPersonalFeatures() {
+  // compaiono solo nell'Archivio, in Liguria, per giorno e tipo scelti
+  if (currentVariable !== "archive" || currentRegion !== "liguria") return [];
+  const s = archiveState;
+  if (isAccMode(s.what)) return [];
+
+  const dateKey = s.year + "-" +
+    String(s.month).padStart(2, "0") + "-" +
+    String(s.day).padStart(2, "0");
+
+  const out = [];
+  Registrazioni_Personali.forEach((r, i) => {
+    if (r.giorno !== dateKey || r.tipo !== s.what) return;
+
+    const lat = Number(r.lat), lon = Number(r.lon), value = Number(r.dato);
+    if (![lat, lon, value].every(Number.isFinite)) return;
+
+    const color = getColor(archiveColorVar(), value);
+    const iconId = is3D ? getOrCreatePinIcon(map, color) : getOrCreateDotIcon(map, color);
+
+    out.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lon, lat] },
+      properties: {
+        id: "PERS_" + i,
+        name: r.nome,
+        source: PERS_LABEL,
+        alt: r.alt ?? null,
+        value,
+        valueStr: value.toFixed(1),
+        textDisplay: value.toFixed(1),
+        srcLabel: PERS_LABEL,
+        srcScale: 0.4,
+        color,
+        icon: iconId,
+        rot: 0
+      }
+    });
+  });
+  return out;
+}
+
+function showPersonalPopup(feature) {
+  const p = feature.properties;
+  if (activePopup) activePopup.remove();
+
+  const isRain = archiveState.what === "rain";
+  const alt = (p.alt !== null && p.alt !== "" && p.alt !== "null" && !isNaN(Number(p.alt)))
+    ? Number(p.alt) : null;
+
+  const h = String(p.color).replace("#", "");
+  const overlay = `rgba(${parseInt(h.substring(0,2),16)},${parseInt(h.substring(2,4),16)},${parseInt(h.substring(4,6),16)},0.3)`;
+
+  const html = `
+    <div style="font-family:Inter,sans-serif;text-align:center;color:black;max-width:240px;">
+      <div style="font-weight:700;font-size:15px;line-height:1.1;">${p.name}</div>
+      <div style="font-size:12px;opacity:0.8;line-height:1.1;margin-bottom:${alt != null ? "0" : "4px"};">
+        Fonte: Rete Personale
+      </div>
+      ${alt != null ? `<div style="font-size:12px;opacity:0.8;line-height:1.1;margin-bottom:4px;">Altitudine: ${alt} m</div>` : ""}
+      <div style="font-size:13px;opacity:0.75;margin-bottom:4px;">${archiveTitle()}</div>
+      <div style="font-size:32px;font-weight:800;margin-bottom:6px;">
+        ${p.valueStr}${isRain ? " mm" : "°"}
+      </div>
+      <div style="font-size:11px;line-height:1.3;opacity:0.85;">
+        *Registrazione personale eseguita con strumenti amatoriali e non fissi. <br>
+        Per questo luogo non sono presenti dati in tempo reale. <br>
+        Per questo luogo non sono presenti dati storici. <br>
+      </div>
+    </div>`;
+
+  activePopup = new maplibregl.Popup({
+    closeButton: true, closeOnClick: true, offset: 20, className: "clean-popup"
+  })
+    .setLngLat(feature.geometry.coordinates)
+    .setHTML(html)
+    .addTo(map);
+
+  const el = activePopup._content;
+  if (el) {
+    el.style.backgroundColor = "#e6e6e6";
+    el.style.backgroundImage = `linear-gradient(${overlay}, ${overlay})`;
+  }
 }// ================= UPDATE LAYER =================
 // ================= UPDATE LAYER =================
 // ================= UPDATE LAYER =================
@@ -1564,6 +1661,8 @@ function updateLayer() {
     })
     .filter(f => f !== null);
 
+  geojson.features.push(...getPersonalFeatures());   // <-- NUOVA
+
   const source = map.getSource('weather-stations');
   if (source) source.setData(geojson);
 }
@@ -1624,7 +1723,10 @@ function showPopup(feature) {
 
   if (!feature?.properties) return;
 
+
   const props = feature.properties;
+
+  if (props.source === PERS_LABEL) { showPersonalPopup(feature); return; }   // <-- NUOVA
 
   const id = props.id;
   const name = props.name;
