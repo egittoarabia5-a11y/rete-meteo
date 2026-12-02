@@ -2068,12 +2068,13 @@ const ARC_NETS = {
   "3R":                 { t: ["3r_T"],                    r: [] },
   "DMA":                { t: ["dma_T"],                   r: ["dma"] },
   "WeatherLink":        { t: ["soluzionimeteo_T"],        r: ["soluzionimeteo"] },
-  "Parco di Portofino": { t: ["portofino_T"],             r: ["portofino"] }
+  "Parco di Portofino": { t: ["portofino_T"],             r: ["portofino"] },
+  "Wunderground":       { t: ["wu_T"],                    r: ["wu"] },
 };
 
 // reti da interrogare per ogni regione (così non si scaricano serie inutili)
 const REGION_ARC_NETS = {
-  liguria:   ["OMIRL", "IGNORETE", "LIMET", "ACRONET", "Comune di Genova", "DMA", "Parco di Portofino"],
+  liguria:   ["OMIRL", "IGNORETE", "LIMET", "ACRONET", "Comune di Genova", "DMA", "Parco di Portofino", "Wunderground"],
   piemonte:  ["DMA", "3R", "IGNORETE", "WeatherLink"],
   lombardia: [],
   trentino:  []
