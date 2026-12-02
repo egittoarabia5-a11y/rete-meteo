@@ -359,9 +359,20 @@ const CFG = {
         urls: [BASE + "portofino.json"],
         match: s => s.id,
         f: { t: ["T"], h: ["H"], w: ["V"], d: ["VD"], r: ["R"] },
-        arc: { t: ["portofino_T"], r: ["portofino"] }
+                arc: { t: ["portofino_T"], r: ["portofino"] }
+    },
+    wunderground: {
+        // nessun json pubblico: i dati attuali sono l'ultimo minuto salvato nel worker
+        fromArchive: true,
+        urls: [],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: [], d: [], r: ["R"] },
+        arc: { t: ["wu_T"], r: ["wu"] }
     }
 };
+
+// alias: accetta anche ?source=wu
+CFG.wu = CFG.wunderground;
 
 function toNum(v) {
     if (v === null || v === undefined || v === "") return null;
@@ -412,7 +423,42 @@ function collectArchiveIds(raw) {
 
     archiveIds = list;
 }
+// Wunderground: ultimo valore salvato negli ultimi 15 minuti dal worker dell'archivio
+async function loadCurrentFromArchive(id) {
 
+    const from = new Date(Date.now() - 15 * 60000).toISOString().slice(0, 19) + "Z";
+
+    const last = async function (src) {
+        try {
+            const d = await getJson(
+                ARCHIVE_BASE + "/export?src=" + src +
+                "&from=" + encodeURIComponent(from) + "&limit=60"
+            );
+
+            const idx = (d.stations || []).indexOf(id);
+
+            if (idx < 0) return null;
+
+            const rows = d.rows || [];
+
+            for (let i = rows.length - 1; i >= 0; i--) {
+                const v = toNum(String(rows[i][1]).split(",")[idx]);
+
+                if (v !== null) return v;
+            }
+        } catch (err) {
+            console.warn("Dati attuali non disponibili per", src, err);
+        }
+
+        return null;
+    };
+
+    const [T, H, R] = await Promise.all([last("wu_T"), last("wu_H"), last("wu")]);
+
+    if (T === null && H === null && R === null) return null;
+
+    return { id: id, N: nameParam || id, T: T, H: H, R: R };
+}
 async function loadCurrent() {
 
     const cfg = CFG[network];
@@ -428,6 +474,8 @@ async function loadCurrent() {
     try {
 
         let raw = null;
+
+        if (cfg.fromArchive) raw = await loadCurrentFromArchive(String(stationId).trim());
 
         for (const url of cfg.urls) {
 

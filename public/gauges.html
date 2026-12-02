@@ -2400,7 +2400,212 @@ async function fetchPORTOFINO(stationId) {
         raw
     };
 }
+/* =========================================
+   FETCH WUNDERGROUND (API Weather.com PWS)
+   La stazione si riconosce dall'ID (?station=IGENOA2897).
+   current = dati live, dailysummary/1day = massimi e minimi di oggi.
+   La pagina si aggiorna ogni 10 s: per non consumare la chiave,
+   current viene richiesto ogni 30 s e il daily ogni 5 minuti.
+========================================= */
+
+const WU_API_KEY = "f6d2efe5720d47ea92efe5720df7eaa8";
+const WU_BASE = "https://api.weather.com/v2/pws/";
+const WU_CURRENT_MS = 30 * 1000;
+const WU_DAILY_MS = 5 * 60 * 1000;
+
+// stazioni abilitate: per aggiungerne una basta inserire qui il suo ID
+const WU_STATIONS = [
+  "IGENOA2897",
+  "IGENOA3170",
+  "IGENOA3135",
+  "IGENOA3138",
+  "ILIGURIA181",
+  "IVALBR3",
+  "ITORRI20",
+  "ITORRI88",
+  "ITORRI54",
+  "ITORRI4",
+  "INEIRO1",
+  "IMOCON1",
+  "IROVEG2",
+  "ISORI13",
+  "IRECCO16",
+  "IAVEGN2",
+  "IMELE16",
+  "ISERRA22",
+  "IBOGLI8",
+  "IDAVAG2",
+  "IMONTO47",
+  "IGENOA2728",
+  "IGENOA2775",
+  "IGENOA2865",
+  "IGENOA2881",
+  "IGENOA2933",
+  "IGENOA2959",
+  "ILIGURIA183",
+  "IGENOA2983",
+  "IGENOA3021",
+  "IGENOA3032",
+  "IGENOA3080",
+  "IGENOA3082",
+  "IURBE3",
+  "IMIOGL2",
+  "IALTAR9",
+  "IMALLA14",
+  "IBARDI25",
+  "IAVEGN5",
+  "IGENOA3184",
+  "IGENOA3191",
+  "ISESTR42",
+  "ICESAN13",
+  "IPRALI9",
+  "IPRALI4",
+  "IFENES3",
+  "IPEROS1",
+  "ISAUZE2",
+  "IOULX7",
+  "ICHIOM4",
+  "IMOMPA3",
+  "INOLE9",
+  "INOLE4",
+  "INOLE6",
+  "IALADI2",
+  "IALADI4",
+  "IALADI3",
+  "ICERES14",
+  "ICHIAL6",
+  "IUSSEG4",
+  "ILEMIE2",
+  "IVI3",
+  "ICONDO30",
+  "IBALAN8",
+  "IMATHI13",
+  "ITOCAFAS1",
+  "IVALLO8",
+  "IFIANO20",
+  "IFIANO6",
+  "ILACAS8",
+  "IGIVOL6",
+  "IVAUDA2",
+  "ISANFR59",
+  "ISANFR71",
+  "ISANMA226",
+  "ICASEL3",
+  "ICASEL4",
+  "ILEINI4",
+  "IVENAR7",
+  "ICOLLE151",
+  "IALPIG1",
+  "IRIVOL16",
+  "ITURIN3193",
+  "ILIMON17",
+  "ILIMON9",
+  "IVERNA8"
+];
+
+const wuCache = { current: null, currentAt: 0, daily: null, dailyAt: 0 };
+
+async function wuGet(path, stationId) {
+
+    const res = await fetch(
+        WU_BASE + path +
+        "?apiKey=" + WU_API_KEY +
+        "&stationId=" + encodeURIComponent(stationId) +
+        "&numericPrecision=decimal&format=json&units=m"
+    );
+
+    // 204 = la stazione non sta inviando dati
+    if (res.status === 204) throw new Error("Stazione Wunderground senza dati: " + stationId);
+    if (!res.ok) throw new Error("Wunderground HTTP " + res.status);
+
+    return res.json();
+}
+
+async function fetchWunderground(stationId) {
+
+    const id = String(stationId).trim().toUpperCase();
+
+    if (!WU_STATIONS.includes(id)) throw new Error("Stazione Wunderground non abilitata: " + id);
+
+    if (!wuCache.current || Date.now() - wuCache.currentAt >= WU_CURRENT_MS) {
+        const json = await wuGet("observations/current", id);
+        const o = json?.observations?.[0];
+        if (!o) throw new Error("Stazione Wunderground non trovata: " + id);
+        wuCache.current = o;
+        wuCache.currentAt = Date.now();
+    }
+
+    // se il daily fallisce, i dati live si vedono lo stesso
+    if (Date.now() - wuCache.dailyAt >= WU_DAILY_MS) {
+        wuCache.dailyAt = Date.now();
+        try {
+            const json = await wuGet("dailysummary/1day", id);
+            wuCache.daily = json?.summaries?.[0] ?? null;
+        } catch (err) {
+            console.warn("Wunderground daily non disponibile:", err);
+        }
+    }
+
+    const obs = wuCache.current;
+    const m = obs.metric || {};
+    const day = wuCache.daily || {};
+    const dm = day.metric || {};
+
+    return {
+
+        source: "WUNDERGROUND",
+        id: id,
+        lat: toNum(obs.lat),
+        lon: toNum(obs.lon),
+
+        // Temperatura
+        temp: toNum(m.temp),
+        tempHigh: toNum(dm.tempHigh),
+        tempLow: toNum(dm.tempLow),
+
+        // Umidità
+        hum: toNum(obs.humidity),
+        humHigh: toNum(day.humidityHigh),
+        humLow: toNum(day.humidityLow),
+
+        // Dew point
+        dewp: toNum(m.dewpt),
+        dewpHigh: toNum(dm.dewptHigh),
+        dewpLow: toNum(dm.dewptLow),
+
+        // Heat index
+        heat: toNum(m.heatIndex),
+        heatHigh: toNum(dm.heatindexHigh),
+        heatLow: toNum(dm.heatindexLow),
+
+        // Vento
+        wind: toNum(m.windSpeed),
+        windGust: toNum(m.windGust),
+        windGustHigh: toNum(dm.windgustHigh),
+        windDir: toNum(obs.winddir),
+
+        // Pioggia
+        rainRate: toNum(m.precipRate),
+        rainDaily: toNum(m.precipTotal),
+
+        // Pressione
+        pressure: toNum(m.pressure),
+        pressHigh: toNum(dm.pressureMax),
+        pressLow: toNum(dm.pressureMin),
+
+        // Radiazione solare e UV (null se la stazione non ha il sensore)
+        solar: toNum(obs.solarRadiation),
+        solarHigh: toNum(day.solarRadiationHigh),
+        uv: toNum(obs.uv),
+        uvHigh: toNum(day.uvHigh),
+
+        // serve anche al blocco Medie/Anomalie per partire
+        raw: obs
+    };
+}
+
 const FETCHERS = {
+    wunderground: fetchWunderground,
     limet: fetchLIMET,
     ignorete: fetchIGNORETE,
     omirl: fetchOMIRL,
@@ -3115,7 +3320,7 @@ const rainChart = createChart({
     // Gli altri network mantengono le rispettive serie archiviate.
     maxGapMin: 7,
     refreshMs: 5 * 60 * 1000,
-    archive: { omirl: ['omirlgraph'], ignorete: ['ignorete'], limet: ['limet1', 'limet2'],
+    archive: { wunderground: ['wu'], omirl: ['omirlgraph'], ignorete: ['ignorete'], limet: ['limet1', 'limet2'],
            acronet: ['gepo'], comunedigenova: ['comuneGenova'], dma: ['dma'], weatherlink: ['soluzionimeteo'], parcodiportofino: ['portofino'] }
 });
 const humChart = createChart({
@@ -3123,7 +3328,7 @@ const humChart = createChart({
     unit: '%', decimals: 0, gridStep: 5, minZero: false,
     limitMin: 0, limitMax: 100,
     colorFn: getHumColor,
-    archive: { omirl: ['omirl_H'], ignorete: ['ignorete_H'], limet: ['limet1_H', 'limet2_H'],
+    archive: { wunderground: ['wu_H'], omirl: ['omirl_H'], ignorete: ['ignorete_H'], limet: ['limet1_H', 'limet2_H'],
            acronet: ['gepo_H'], comunedigenova: ['comuneGenova_H'], "3r": ['3r_H'], dma: ['dma_H'], weatherlink: ['soluzionimeteo_H'], parcodiportofino: ['portofino_H'] }
 });
 const tempChart = createChart({
@@ -3131,7 +3336,7 @@ const tempChart = createChart({
     despike: stationContext.network === 'parcodiportofino',
     unit: '°C', decimals: 1, gridStep: 1, minZero: false,
     colorFn: getTempColor,
-    archive: { omirl: ['omirl_T'], ignorete: ['ignorete_T'], limet: ['limet1_T', 'limet2_T'],
+    archive: { wunderground: ['wu_T'], omirl: ['omirl_T'], ignorete: ['ignorete_T'], limet: ['limet1_T', 'limet2_T'],
            acronet: ['gepo_T'], comunedigenova: ['comuneGenova_T'], "3r": ['3r_T'], dma: ['dma_T'], weatherlink: ['soluzionimeteo_T'], parcodiportofino: ['portofino_T'] }
 });
 
@@ -3532,6 +3737,7 @@ const ARCHIVE_BASE = "https://archivio-eventi.eggittof.workers.dev";
 
 // serie dell'archivio per rete (stesse della pagina Archivio)
 const ARC = {
+    wunderground:     { t: ["wunderground_T"],          r: ["wunderground"] },
     omirl:            { t: ["omirl_T"],                 r: ["omirl"] },
     ignorete:         { t: ["ignorete_T"],              r: ["ignorete"] },
     limet:            { t: ["limet1_T", "limet2_T"],    r: ["limet1", "limet2"] },
