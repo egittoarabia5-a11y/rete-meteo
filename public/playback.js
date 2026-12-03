@@ -53,6 +53,29 @@
   const MONTHS = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno",
                   "Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
 
+  // ---------- Stazioni amatoriali (letture inserite a mano) ----------
+  // orari in ora italiana; solo temperatura, solo Liguria
+  const AMATOR_VALID_MS = 20 * 60000; // un dato resta 20 min se non aggiornato
+  const AMATOR_STATIONS = [
+    {
+      id: "AMATOR_1",
+      name: "Stazione amatoriale",
+      lat: 44.41186145896695,
+      lon: 8.980564027890562,
+      // [giorno "AAAA-MM-GG", ora "HH:MM", temperatura °C]
+      temp: [
+        ["2026-12-03", "16:36", 6.3],
+        ["2026-12-03", "18:43", 3.6],
+        ["2026-12-03", "18:47", 3.3],
+        ["2026-12-03", "19:04", 3.0],
+        ["2026-12-03", "19:15", 2.9],
+        ["2026-12-03", "19:20", 2.8],
+        ["2026-12-03", "19:30", 3.0],
+        ["2026-12-03", "19:37", 2.8]
+      ]
+    }
+  ];
+
   // ---------- Stato ----------
   const pb = {
     active: false,
@@ -428,6 +451,57 @@
     return null;
   }
 
+  // ---------- Marker delle stazioni amatoriali ----------
+  function amatorValue(st) {
+    if (pb.type !== "temp") return null;
+    let bestT = -Infinity, best = null;
+    st.temp.forEach(([day, hour, v]) => {
+      const [y, m, d] = day.split("-").map(Number);
+      const [hh, mi] = hour.split(":").map(Number);
+      const t = romeToMs(y, m, d, hh, mi);
+      if (t <= pb.t && t > bestT) { bestT = t; best = v; }
+    });
+    return pb.t - bestT <= AMATOR_VALID_MS ? best : null;
+  }
+
+  function amatorFeatures() {
+    if (currentRegion !== "liguria") return [];
+    const out = [];
+    AMATOR_STATIONS.forEach(st => {
+      const value = amatorValue(st);
+      if (value === null) return;
+
+      const color = getColor("temp", value);
+      out.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [st.lon, st.lat] },
+        properties: {
+          id: st.id,
+          name: st.name,
+          source: "Amatoriale",
+          amator: true,
+          value,
+          valueStr: value.toFixed(1),
+          textDisplay: value.toFixed(1),
+          srcLabel: "AMATOR.",
+          srcScale: 0.4,
+          color,
+          icon: is3D ? getOrCreatePinIcon(map, color) : getOrCreateDotIcon(map, color),
+          rot: 0
+        }
+      });
+    });
+    return out;
+  }
+
+  // updateLayer aggiunge le "feature personali": qui si agganciano quelle del playback
+  const origGetPersonalFeatures = window.getPersonalFeatures;
+
+  window.getPersonalFeatures = function () {
+    if (currentVariable === "playback") return amatorFeatures();
+    return origGetPersonalFeatures ? origGetPersonalFeatures() : [];
+  };
+
   // ---------- Aggancio a getValueAndColor ----------
   const origGetValueAndColor = window.getValueAndColor;
 
@@ -471,7 +545,7 @@
         <div style="font-size:13px;opacity:0.75;">${T.label}</div>
         <div style="font-size:11px;opacity:0.6;margin-bottom:4px;">Playback · ${fmtDateTime(pb.t)}</div>
         <div style="font-size:32px;font-weight:800;margin-bottom:6px;">${p.valueStr}${T.unit}</div>
-        <div style="margin-top:6px;">
+        <div style="margin-top:6px;${p.amator ? "display:none;" : ""}">
           <button type="button" style="font-family:'Inter',sans-serif;padding:4px 14px;border:none;border-radius:6px;background:#bebebe;color:white;font-size:13px;font-weight:600;cursor:pointer;"
             onclick="window.open('${gaugesUrl}','gaugesWindow')">📊 Gauges</button>
         </div>
