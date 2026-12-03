@@ -816,11 +816,16 @@
     <div id="miniTempSection"></div>
     <div id="miniHumSection"></div>
     <div id="miniRainSection"></div>
+    <div id="miniDewSection"></div>
   </div>
 
   <!-- GRAFICO TEMPERATURA -->
   <div class="section-title">Temperatura</div>
   <div id="tempChartSection"></div>
+
+  <!-- GRAFICO DEW POINT (calcolato da temperatura e umidità) -->
+  <div class="section-title">Dew Point</div>
+  <div id="dewChartSection"></div>
 
   <!-- GRAFICO UMIDITÀ -->
   <div class="section-title">Umidità</div>
@@ -3144,6 +3149,7 @@ function setChartData(points) {
     });
     if (CHART.mirror) CHART.mirror.setData(points);
     renderChart();
+    if (CHART.onData) CHART.onData();
 }
 
 const api = {
@@ -3154,7 +3160,8 @@ const api = {
         updateTabs();
         renderChart();
     },
-    refresh: renderChart
+    refresh: renderChart,
+    getDays: function () { return { dates: chartDays, values: dayValues }; }
 };
 
 
@@ -3312,6 +3319,61 @@ const miniTemp = createChart({
     colorFn: getTempColor, archive: {}
 });
 
+/* ---------- DEW POINT: calcolato da temperatura e umidità ---------- */
+
+// formula di Magnus (T in °C, umidità in %)
+function computeDewPoint(t, h) {
+    if (t === null || h === null || h <= 0 || h > 100) return null;
+    const g = Math.log(h / 100) + (17.62 * t) / (243.12 + t);
+    return (243.12 * g) / (17.62 - g);
+}
+
+// Ricalcola la serie quando arriva l'archivio di temperatura o umidità.
+// Se manca l'umidità in quel minuto si usa la più vicina entro 2 minuti.
+function updateDewChart() {
+    const T = tempChart.getDays();
+    const H = humChart.getDays();
+    const points = [];
+
+    for (let g = 0; g < 2; g++) {
+        const day = T.dates[g];
+        const hg = H.dates.findIndex(d => d.toDateString() === day.toDateString());
+        if (hg < 0) continue;
+
+        for (let m = 0; m < 1440; m++) {
+            const t = T.values[g][m];
+            if (t === null) continue;
+
+            let h = null;
+            for (const off of [0, -1, 1, -2, 2]) {
+                const v = H.values[hg][m + off];
+                if (v !== undefined && v !== null) { h = v; break; }
+            }
+
+            const dew = computeDewPoint(t, h);
+            if (dew === null) continue;
+
+            points.push({
+                t: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m),
+                v: dew
+            });
+        }
+    }
+
+    dewChart.setData(points);
+}
+
+const miniDew = createChart({
+    id: 'DewMini', mount: 'miniDewSection', compact: true, title: 'Dew Point',
+    unit: '°C', decimals: 1, gridStep: 1, minZero: false,
+    colorFn: getTempColor, archive: {}
+});
+const dewChart = createChart({
+    id: 'Dew', mount: 'dewChartSection', mirror: miniDew,
+    unit: '°C', decimals: 1, gridStep: 1, minZero: false,
+    colorFn: getTempColor, archive: {}
+});
+
 const rainChart = createChart({
     id: 'Rain', mount: 'chartSection', mirror: miniRain,
     unit: 'mm', decimals: 1, gridStep: 1, minZero: true,
@@ -3325,6 +3387,7 @@ const rainChart = createChart({
 });
 const humChart = createChart({
     id: 'Hum', mount: 'humChartSection', mirror: miniHum,
+    onData: updateDewChart,
     unit: '%', decimals: 0, gridStep: 5, minZero: false,
     limitMin: 0, limitMax: 100,
     colorFn: getHumColor,
@@ -3333,6 +3396,7 @@ const humChart = createChart({
 });
 const tempChart = createChart({
     id: 'Temp', mount: 'tempChartSection', mirror: miniTemp,
+    onData: updateDewChart,
     despike: stationContext.network === 'parcodiportofino',
     unit: '°C', decimals: 1, gridStep: 1, minZero: false,
     colorFn: getTempColor,
@@ -3340,7 +3404,7 @@ const tempChart = createChart({
            acronet: ['gepo_T'], comunedigenova: ['comuneGenova_T'], "3r": ['3r_T'], dma: ['dma_T'], weatherlink: ['soluzionimeteo_T'], parcodiportofino: ['portofino_T'] }
 });
 
-window.stationCharts = { rain: rainChart, temp: tempChart, hum: humChart };
+window.stationCharts = { rain: rainChart, temp: tempChart, hum: humChart, dew: dewChart };
 
 /* ============================================================
    INTERFACCIA: dai dati della stazione (latestData) alla pagina

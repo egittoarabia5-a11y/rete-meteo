@@ -22,7 +22,8 @@
     dma: "DMA",
     portofino: "Parco di Portofino",
     soluzionimeteo: "WeatherLink",
-    "3r": "3R"
+    "3r": "3R",
+    wu: "Wunderground"
   };
 
   const SOURCE_TO_SRCS = {};
@@ -32,8 +33,8 @@
 
   // fonti da scaricare per regione
   const REGION_SRCS = {
-    liguria: ["omirl", "ignorete", "limet1", "limet2", "gepo", "dma", "portofino"],
-    piemonte: ["dma", "ignorete", "3r", "soluzionimeteo"],
+    liguria: ["omirl", "ignorete", "limet1", "limet2", "gepo", "dma", "portofino", "wu"],
+    piemonte: ["dma", "ignorete", "3r", "soluzionimeteo", "wu"],
     lombardia: [],
     trentino: []
   };
@@ -41,6 +42,7 @@
   // tipo di meteo: suffisso export, variabile colore, unità
   const TYPES = {
     temp: { label: "Temperatura", suffix: "_T", colorVar: "temp", unit: "°" },
+    dew:  { label: "Dew Point",   suffix: "_T", colorVar: "dewp", unit: "°" }, // calcolato da _T e _H
     hum:  { label: "Umidità",     suffix: "_H", colorVar: "hum",  unit: "%" },
     rain: { label: "Pioggia",     suffix: "",   colorVar: "rainDaily", unit: " mm" }
   };
@@ -58,7 +60,7 @@
     t: Date.now(),
     playing: false,
     timer: null,
-    data: {},        // src -> dati parsati
+    data: {},        // src -> { main, hum } dati parsati (hum solo per il dew point)
     expected: 0,     // quante fonti si aspettano
     loaded: 0,
     failed: 0,
@@ -144,6 +146,7 @@
     <div class="pbRow">
       <select id="pbType">
         <option value="temp">Temperatura</option>
+        <option value="dew">Dew Point</option>
         <option value="hum">Umidità</option>
         <option value="rain">Pioggia</option>
       </select>
@@ -265,8 +268,7 @@
   }
 
   // ---------- Caricamento ----------
-  async function fetchSrc(src) {
-    const key = src + TYPES[pb.type].suffix;
+  async function fetchKey(key) {
     const c = cache[key];
     if (c && Date.now() - c.t < 120000) return c.parsed;
 
@@ -275,6 +277,15 @@
     const parsed = parsePayload(await res.json());
     cache[key] = { t: Date.now(), parsed };
     return parsed;
+  }
+
+  // per il dew point servono due serie: temperatura e umidità
+  async function fetchSrc(src, type) {
+    const [main, hum] = await Promise.all([
+      fetchKey(src + TYPES[type].suffix),
+      type === "dew" ? fetchKey(src + "_H") : null
+    ]);
+    return { main, hum };
   }
 
   function loadData() {
@@ -291,7 +302,7 @@
     updateLayer();
 
     srcs.forEach(src => {
-      fetchSrc(src)
+      fetchSrc(src, pb.type)
         .then(parsed => {
           if (token !== pb.token) return;
           pb.data[src] = parsed;
@@ -312,7 +323,8 @@
 
   // ---------- Applicazione dell'orario ----------
   function computeCur() {
-    Object.values(pb.data).forEach(d => {
+    Object.values(pb.data).flatMap(e => [e.main, e.hum]).forEach(d => {
+      if (!d) return;
       const i = lastIdx(d.times, pb.t);
       if (i < 0 || pb.t - d.times[i] > MAX_GAP_MS) { d.cur = null; return; }
       d.cur = String(d.vals[i] == null ? "" : d.vals[i]).split(",");
@@ -329,7 +341,7 @@
       lblStatus.textContent = "Caricamento… " + (pb.loaded + pb.failed) + "/" + pb.expected;
       return;
     }
-    const any = Object.values(pb.data).some(d => d.cur);
+    const any = Object.values(pb.data).some(e => e.main.cur && (!e.hum || e.hum.cur));
     if (pb.loaded === 0) {
       lblStatus.textContent = "Archivio non raggiungibile";
     } else if (!any) {
@@ -383,20 +395,34 @@
   }
 
   // ---------- Valore di una stazione (usato dal marker) ----------
+  function readStation(d, st) {
+    if (!d || !d.cur) return null;
+
+    let i = d.idx.get(st.id);
+    if (i === undefined) i = d.idxN.get(nk(st.id));
+    if (i === undefined && st.N) i = d.idxN.get(nk(st.N));
+    if (i === undefined) return null;
+
+    return parseVal(d.cur[i]);
+  }
+
+  // formula di Magnus (T in °C, umidità in %)
+  function dewPoint(t, h) {
+    if (t === null || h === null || h <= 0 || h > 100) return null;
+    const g = Math.log(h / 100) + (17.62 * t) / (243.12 + t);
+    return (243.12 * g) / (17.62 - g);
+  }
+
   function getPlaybackValue(st) {
     const srcs = SOURCE_TO_SRCS[st.source];
     if (!srcs) return null;
 
     for (const s of srcs) {
-      const d = pb.data[s];
-      if (!d || !d.cur) continue;
+      const e = pb.data[s];
+      if (!e) continue;
 
-      let i = d.idx.get(st.id);
-      if (i === undefined) i = d.idxN.get(nk(st.id));
-      if (i === undefined && st.N) i = d.idxN.get(nk(st.N));
-      if (i === undefined) continue;
-
-      const v = parseVal(d.cur[i]);
+      let v = readStation(e.main, st);
+      if (pb.type === "dew") v = dewPoint(v, readStation(e.hum, st));
       if (v !== null) return v;
     }
     return null;
