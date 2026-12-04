@@ -815,8 +815,10 @@
   <div class="mini-charts">
     <div id="miniTempSection"></div>
     <div id="miniHumSection"></div>
-    <div id="miniRainSection"></div>
+    <div id="miniRainSection"></div>    
     <div id="miniDewSection"></div>
+    <div id="miniWindSection"></div>
+    <div id="miniGustSection"></div>
   </div>
 
   <!-- GRAFICO TEMPERATURA -->
@@ -834,6 +836,14 @@
   <!-- GRAFICO PIOGGIA -->
   <div class="section-title">Pioggia</div>
   <div id="chartSection"></div>
+
+  <!-- GRAFICO VENTO -->
+  <div class="section-title">Vento</div>
+  <div id="windChartSection"></div>
+
+  <!-- GRAFICO RAFFICA -->
+  <div class="section-title">Raffica</div>
+  <div id="gustChartSection"></div>
 
   <div class="footer">
     <span id="footerUpdate">In attesa dei dati…</span>
@@ -3403,8 +3413,32 @@ const tempChart = createChart({
     archive: { wunderground: ['wu_T'], omirl: ['omirl_T'], ignorete: ['ignorete_T'], limet: ['limet1_T', 'limet2_T'],
            acronet: ['gepo_T'], comunedigenova: ['comuneGenova_T'], "3r": ['3r_T'], dma: ['dma_T'], weatherlink: ['soluzionimeteo_T'], parcodiportofino: ['portofino_T'] }
 });
+const miniWind = createChart({
+    id: 'WindMini', mount: 'miniWindSection', compact: true, title: 'Vento',
+    unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    colorFn: getRainScaleColor, archive: {}
+});
+const miniGust = createChart({
+    id: 'GustMini', mount: 'miniGustSection', compact: true, title: 'Raffica',
+    unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    colorFn: getRainScaleColor, archive: {}
+});
 
-window.stationCharts = { rain: rainChart, temp: tempChart, hum: humChart, dew: dewChart };
+const windChart = createChart({
+    id: 'Wind', mount: 'windChartSection', mirror: miniWind,
+    unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    colorFn: getRainScaleColor,
+    archive: { wunderground: ['wu_V'], omirl: ['omirl_V'], ignorete: ['ignorete_V'], limet: ['limet1_V', 'limet2_V'],
+           acronet: ['gepo_V'], comunedigenova: ['comuneGenova_V'], "3r": ['3r_V'], dma: ['dma_V'], weatherlink: ['soluzionimeteo_V'], parcodiportofino: ['portofino_V'] }
+});
+const gustChart = createChart({
+    id: 'Gust', mount: 'gustChartSection', mirror: miniGust,
+    unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    colorFn: getRainScaleColor,
+    archive: { wunderground: ['wu_G'], omirl: ['omirl_G'], ignorete: ['ignorete_G'], limet: ['limet1_G', 'limet2_G'],
+           acronet: ['gepo_G'], comunedigenova: ['comuneGenova_G'], "3r": ['3r_G'], dma: ['dma_G'], weatherlink: ['soluzionimeteo_G'], parcodiportofino: ['portofino_G'] }
+});
+window.stationCharts = { rain: rainChart, temp: tempChart, hum: humChart, dew: dewChart, wind: windChart, gust: gustChart };
 
 /* ============================================================
    INTERFACCIA: dai dati della stazione (latestData) alla pagina
