@@ -2774,7 +2774,8 @@ const dayValues = [
     new Array(1440).fill(null),
     new Array(1440).fill(null)
 ];
-
+const dayMax = [new Array(1440).fill(null), new Array(1440).fill(null)];
+const dayMin = [new Array(1440).fill(null), new Array(1440).fill(null)];
 // all'apertura si vede il riquadro dell'ora attuale (di oggi)
 let chartBlock = DEFAULT_BLOCK;
 
@@ -2862,7 +2863,8 @@ function renderChart() {
     const isRoll = chartBlock === ROLL_BLOCK;
     const dayIdx = bi.dayIdx;
     const values = isRoll ? dayValues[0].concat(dayValues[1]) : dayValues[dayIdx];
-
+    const valuesMax = CHART.band ? (isRoll ? dayMax[0].concat(dayMax[1]) : dayMax[dayIdx]) : null;
+    const valuesMin = CHART.band ? (isRoll ? dayMin[0].concat(dayMin[1]) : dayMin[dayIdx]) : null;
     const startMin = bi.startMin;
     const endMin = startMin + BLOCK_MIN;
     const lastIdx = Math.min(endMin, values.length - 1);
@@ -2873,8 +2875,9 @@ function renderChart() {
     const vals = [];
     for (let m = startMin; m <= lastIdx; m++) {
         if (values[m] !== null) vals.push(values[m]);
+        if (valuesMax && valuesMax[m] !== null) vals.push(valuesMax[m]);
+        if (valuesMin && valuesMin[m] !== null) vals.push(valuesMin[m]);
     }
-
     const hasData = vals.length > 0;
 
     let step = CHART.gridStep;
@@ -2918,20 +2921,23 @@ function renderChart() {
     const yFor = v => padT + (1 - (clampV(v) - gridMin) / (gridMax - gridMin)) * plotH;
 
     // ----- segmenti continui (un buco nei dati interrompe la linea)
-    const segments = [];
-    let cur = [];
-
-    for (let m = startMin; m <= lastIdx; m++) {
-
-        const v = values[m];
-
-        // i dati arrivano ogni 1-2 minuti: solo un buco più lungo interrompe la linea
-        if (v !== null) {
-            if (cur.length && m - cur[cur.length - 1].m > MAX_GAP_MIN) { segments.push(cur); cur = []; }
-            cur.push({ m: m, v: v, x: xFor(m), y: yFor(v) });
+    function buildSegments(arr) {
+        const segs = [];
+        let c = [];
+        for (let m = startMin; m <= lastIdx; m++) {
+            const v = arr[m];
+            if (v !== null) {
+                if (c.length && m - c[c.length - 1].m > MAX_GAP_MIN) { segs.push(c); c = []; }
+                c.push({ m: m, v: v, x: xFor(m), y: yFor(v) });
+            }
         }
+        if (c.length) segs.push(c);
+        return segs;
     }
-    if (cur.length) segments.push(cur);
+
+    const segments    = buildSegments(values);
+    const segmentsMax = valuesMax ? buildSegments(valuesMax) : [];
+    const segmentsMin = valuesMin ? buildSegments(valuesMin) : [];
 
     // ----- gradiente: il colore segue il valore lungo la linea
     let stops = "";
@@ -2981,6 +2987,17 @@ function renderChart() {
     }
 
     // ----- linee: alone colorato sfocato + linea sottile chiara
+      [segmentsMax, segmentsMin].forEach(function (segs) {
+        segs.forEach(function (seg) {
+            if (seg.length === 1) {
+                svg += '<circle cx="' + seg[0].x.toFixed(1) + '" cy="' + seg[0].y.toFixed(1) + '" r="2" fill="#f3ede0" opacity="0.8"/>';
+                return;
+            }
+            const pts = seg.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+            svg += '<polyline points="' + pts + '" fill="none" stroke="url(#chartGradient' + CHART.id + ')" stroke-width="8" filter="url(#chartBlur' + CHART.id + ')" opacity="0.4" stroke-linecap="round" stroke-linejoin="round"/>';
+            svg += '<polyline points="' + pts + '" fill="none" stroke="#f3ede0" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.8" stroke-linecap="round" stroke-linejoin="round"/>';
+        });
+    });
     segments.forEach(function (seg) {
 
         if (seg.length === 1) {
@@ -3054,9 +3071,12 @@ function onChartPointer(e) {
     const values = g.values;
 
     // se manca il dato, cerca il più vicino entro 3 minuti
+    // se manca il dato, cerca il più vicino (entro 3 minuti, o mezzo blocco se aggregato)
+    const A = CHART.aggregateMax || CHART.band;
+    const R = A ? Math.ceil(A / 2) : 3;
     let found = null;
 
-    for (let d = 0; d <= 3 && found === null; d++) {
+    for (let d = 0; d <= R && found === null; d++) {
         if (values[m - d] !== undefined && values[m - d] !== null && m - d >= g.startMin) found = m - d;
         else if (values[m + d] !== undefined && values[m + d] !== null && m + d <= g.lastIdx) found = m + d;
     }
@@ -3077,11 +3097,14 @@ function onChartPointer(e) {
         dot.setAttribute("cy", g.yFor(v));
         dot.setAttribute("fill", CHART.colorFn(v));
         dot.style.display = "";
+        const hi = g.valuesMax ? g.valuesMax[mm] : null;
+        const lo = g.valuesMin ? g.valuesMin[mm] : null;
+        const chip = '<span class="chip" style="background:' + CHART.colorFn(v) + '"></span>';
 
-        chartTooltip.innerHTML =
-            "<b>" + tipTime(mm, g) + "</b><br>" +
-            '<span class="chip" style="background:' + CHART.colorFn(v) + '"></span>' +
-            v.toFixed(CHART.decimals) + " " + CHART.unit;
+        chartTooltip.innerHTML = (hi !== null && lo !== null)
+            ? "<b>" + tipTime(mm, g) + "</b><br>" + chip + "media " + v.toFixed(CHART.decimals) + " " + CHART.unit +
+              "<br>max " + hi.toFixed(CHART.decimals) + " · min " + lo.toFixed(CHART.decimals)
+            : "<b>" + tipTime(mm, g) + "</b><br>" + chip + v.toFixed(CHART.decimals) + " " + CHART.unit;
     } else {
         dot.style.display = "none";
         chartTooltip.innerHTML = "<b>" + tipTime(mm, g) + "</b><br>--";
@@ -3157,6 +3180,43 @@ function setChartData(points) {
             dayValues[slot[0]][slot[1]] = v;
         }
     });
+        // raggruppa in blocchi di N minuti tenendo il massimo (es. raffica ogni 10 min)
+    if (CHART.aggregateMax) {
+        const A = CHART.aggregateMax;
+        for (let g = 0; g < 2; g++) {
+            const arr = dayValues[g];
+            for (let s = 0; s < 1440; s += A) {
+                let mx = null;
+                for (let m = s; m < Math.min(s + A, 1440); m++) {
+                    const v = arr[m];
+                    if (v !== null && (mx === null || v > mx)) mx = v;
+                    arr[m] = null;
+                }
+                if (mx !== null) arr[s] = mx;
+            }
+        }
+    }
+        // banda: media (linea piena) + max e min (tratteggiate) per blocchi di N minuti
+    if (CHART.band) {
+        const A = CHART.band;
+        for (let g = 0; g < 2; g++) {
+            const arr = dayValues[g], mx = dayMax[g], mn = dayMin[g];
+            mx.fill(null); mn.fill(null);
+            for (let s = 0; s < 1440; s += A) {
+                let sum = 0, n = 0, hi = null, lo = null;
+                for (let m = s; m < Math.min(s + A, 1440); m++) {
+                    const v = arr[m];
+                    if (v !== null) {
+                        sum += v; n++;
+                        if (hi === null || v > hi) hi = v;
+                        if (lo === null || v < lo) lo = v;
+                    }
+                    arr[m] = null;
+                }
+                if (n) { arr[s] = sum / n; mx[s] = hi; mn[s] = lo; }
+            }
+        }
+    }
     if (CHART.mirror) CHART.mirror.setData(points);
     renderChart();
     if (CHART.onData) CHART.onData();
@@ -3293,7 +3353,13 @@ setInterval(function () {
         } else {
             dayValues[0] = new Array(1440).fill(null);
         }
-
+        if (chartDays[1].toDateString() === newDays[0].toDateString()) {
+            dayMax[0] = dayMax[1]; dayMin[0] = dayMin[1];
+        } else {
+            dayMax[0] = new Array(1440).fill(null); dayMin[0] = new Array(1440).fill(null);
+        }
+        dayMax[1] = new Array(1440).fill(null);
+        dayMin[1] = new Array(1440).fill(null);
         dayValues[1] = new Array(1440).fill(null);
 
         chartDays = newDays;
@@ -3416,17 +3482,20 @@ const tempChart = createChart({
 const miniWind = createChart({
     id: 'WindMini', mount: 'miniWindSection', compact: true, title: 'Vento',
     unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    band: 10, maxGapMin: 12,
     colorFn: getRainScaleColor, archive: {}
 });
 const miniGust = createChart({
     id: 'GustMini', mount: 'miniGustSection', compact: true, title: 'Raffica',
     unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    aggregateMax: 10, maxGapMin: 12,
     colorFn: getRainScaleColor, archive: {}
 });
 
 const windChart = createChart({
     id: 'Wind', mount: 'windChartSection', mirror: miniWind,
     unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    band: 10, maxGapMin: 12,
     colorFn: getRainScaleColor,
     archive: { wunderground: ['wu_V'], omirl: ['omirl_V'], ignorete: ['ignorete_V'], limet: ['limet1_V', 'limet2_V'],
            acronet: ['gepo_V'], comunedigenova: ['comuneGenova_V'], "3r": ['3r_V'], dma: ['dma_V'], weatherlink: ['soluzionimeteo_V'], parcodiportofino: ['portofino_V'] }
@@ -3434,6 +3503,7 @@ const windChart = createChart({
 const gustChart = createChart({
     id: 'Gust', mount: 'gustChartSection', mirror: miniGust,
     unit: 'km/h', decimals: 1, gridStep: 5, minZero: true,
+    aggregateMax: 10, maxGapMin: 12,
     colorFn: getRainScaleColor,
     archive: { wunderground: ['wu_G'], omirl: ['omirl_G'], ignorete: ['ignorete_G'], limet: ['limet1_G', 'limet2_G'],
            acronet: ['gepo_G'], comunedigenova: ['comuneGenova_G'], "3r": ['3r_G'], dma: ['dma_G'], weatherlink: ['soluzionimeteo_G'], parcodiportofino: ['portofino_G'] }

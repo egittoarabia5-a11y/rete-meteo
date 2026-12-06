@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anomalie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Work+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0e1420;
+    --page-bg:#0e1420;
+    --paper:#f3ede0;
+    --brass:#c99a4b;
+    --glass: rgba(243,237,224,0.07);
+    --glass-strong: rgba(243,237,224,0.13);
+    --line: rgba(243,237,224,0.16);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Work Sans', sans-serif;
+    background-color: var(--page-bg);
+    color: var(--paper);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  .page{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 22px 60px;
+  }
+
+  /* ---------- intestazione: nome | dati attuali | orario ---------- */
+  .head{
+    display:grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items:center;
+    gap:16px;
+    padding: 4px 2px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .head-name{ font-weight:500; font-size:22px; }
+  .head-data{ font-size:18px; font-weight:500; text-align:center; }
+  .head-time{ font-size:13px; opacity:.75; text-align:right; }
+  .head-time b{ font-weight:500; opacity:1; }
+
+  .back{
+    display:inline-block;
+    margin: 14px 2px 0;
+    color:#ffffff;
+    font-size:16px;
+    font-weight:500;
+    letter-spacing:.04em;
+    text-decoration:none;
+    opacity:.85;
+  }
+  .back:hover{ opacity:1; }
+
+  /* ---------- menu a discesa mese / anno / normale ---------- */
+  .pickers{
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    margin: 26px 2px 0;
+    flex-wrap:wrap;
+  }
+  .picker{
+    font-family:'Work Sans', sans-serif;
+    font-size:14px;
+    font-weight:600;
+    padding:10px 38px 10px 18px;
+    border-radius:100px;
+    border:1px solid #e8a23a;
+    background-color: #e8a23a;
+    color: var(--ink);
+    cursor:pointer;
+    appearance:none;
+    -webkit-appearance:none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%230e1420' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;
+    background-position: right 16px center;
+  }
+  .picker:hover{ filter:brightness(1.08); }
+  .picker option{ background:#0e1420; color:#f3ede0; }
+
+  #archiveArea{ margin-top:28px; }
+
+  /* ---------- tabelle (stesso stile del riquadro Medie) ---------- */
+  .averages-panel{
+    background: var(--glass);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:18px 20px 20px;
+    isolation:isolate;
+  }
+  .averages-panel + .averages-panel{ margin-top:18px; }
+
+  .panel-title{
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.04em;
+    opacity:.85;
+    margin-bottom:14px;
+  }
+
+  .avg-grid{
+    display:grid;
+    grid-template-columns: 1fr repeat(4, 1.2fr);
+    gap:8px 10px;
+    align-items:center;
+  }
+  .avg-grid.c3{ grid-template-columns: 1fr repeat(3, 1.2fr); }
+  .avg-grid.c7{ grid-template-columns: .7fr repeat(6, 1fr); }
+  .avg-head{
+    font-size:11px;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    opacity:.5;
+    text-align:center;
+    padding-bottom:10px;
+    border-bottom:1px solid var(--line);
+  }
+  .avg-head.first{ text-align:left; }
+  .avg-row-label{ font-size:13px; font-weight:500; opacity:.85; }
+  .avg-row-label small{ display:block; font-size:10.5px; font-weight:400; opacity:.65; }
+  .avg-chip{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:7px 6px;
+    border-radius:10px;
+    font-weight:500;
+    font-size:14px;
+    background-color: rgba(14,20,32,0.5);
+    border:1px solid var(--line);
+    color: var(--paper);
+    overflow:visible;
+  }
+  .avg-chip::before{
+    content:"";
+    position:absolute;
+    inset:-4px;
+    border-radius:16px;
+    background-color: var(--card-glow, transparent);
+    filter: blur(9px);
+    opacity:.5;
+    z-index:-1;
+    pointer-events:none;
+  }
+  .avg-chip.empty{ opacity:.45; }
+  .avg-chip.empty::before{ display:none; }
+  .avg-chip.excluded{ opacity:.4; filter:grayscale(1); }
+  .avg-chip.excluded::before{ display:none; }
+  .avg-row-label.excluded{ opacity:.4; }
+
+  .avg-gap{
+    grid-column:1 / -1;
+    height:12px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:6px;
+  }
+  .avg-row-label.sum{ font-weight:600; opacity:1; }
+  .avg-chip.sum{
+    flex-direction:column;
+    gap:2px;
+    padding:9px 6px;
+    text-align:center;
+  }
+  .avg-chip.sum small{
+    font-size:10.5px;
+    font-weight:400;
+    opacity:.65;
+    letter-spacing:.02em;
+    line-height:1.35;
+  }
+
+  .note{
+    margin-top:14px;
+    font-size:12px;
+    opacity:.55;
+    text-align:center;
+    line-height:1.5;
+  }
+
+  /* ---------- grafici ---------- */
+  #chartsArea{ margin-top:18px; }
+  .chart-legend{
+    display:flex; gap:18px; flex-wrap:wrap;
+    margin:-6px 0 10px; font-size:12px; opacity:.8;
+  }
+  .chart-legend i{
+    display:inline-block; width:22px; height:0;
+    border-top:2px solid var(--paper);
+    margin-right:6px; vertical-align:middle;
+  }
+  .chart-legend i.dash{ border-top-style:dashed; }
+  .chart-legend i.dot{ border-top-style:dotted; }
+  .chart-wrap{ position:relative; width:100%; }
+  .chart-wrap svg{
+    display:block; width:100%;
+    cursor:crosshair; touch-action:pan-y;
+  }
+  .chart-tooltip{
+    position:absolute; top:0; left:0;
+    pointer-events:none; opacity:0;
+    background: rgba(243,237,224,0.96);
+    color:#12202b;
+    padding:6px 10px; border-radius:8px;
+    font-size:12px; line-height:1.45; white-space:nowrap;
+    box-shadow:0 4px 15px rgba(0,0,0,0.25);
+    transition: opacity .1s ease;
+  }
+  .chart-tooltip.visible{ opacity:1; }
+  .chart-tooltip .chip{
+    display:inline-block; width:9px; height:9px;
+    border-radius:50%; margin-right:5px;
+  }
+  .cg-line{ stroke: rgba(243,237,224,0.13); stroke-width:1; }
+  .cg-line.v{ stroke: rgba(243,237,224,0.09); }
+  .cg-line.zero{ stroke: rgba(243,237,224,0.5); stroke-width:1.2; }
+  .cg-label{ font-family:'Work Sans', sans-serif; font-size:11px; fill: rgba(243,237,224,0.5); }
+  .cg-empty{ font-family:'Work Sans', sans-serif; font-size:14px; fill: rgba(243,237,224,0.5); }
+
+  @media (max-width: 760px){
+    .page{ padding:16px 14px 44px; }
+    .head{ grid-template-columns: 1fr; text-align:center; gap:8px; }
+    .head-time{ text-align:center; }
+    .averages-panel{ padding:14px 12px 16px; }
+    .avg-grid{ gap:6px 6px; }
+    .avg-chip{ font-size:12px; padding:6px 3px; }
+    .avg-chip.sum{ padding:7px 3px; }
+    .avg-chip.sum small{ font-size:9.5px; }
+    .avg-row-label{ font-size:11.5px; }
+    .avg-head{ font-size:10px; }
+    .avg-grid.c7{ gap:6px 3px; }
+    .avg-grid.c7 .avg-chip{ font-size:11px; padding:6px 1px; }
+    .avg-grid.c7 .avg-head{ font-size:8.5px; letter-spacing:0; }
+    .avg-grid.c7 .avg-chip.sum{ padding:6px 1px; }
+    .avg-grid.c7 .avg-chip.sum small{ font-size:8.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="head">
+    <div class="head-name" id="headName">Caricamento…</div>
+    <div class="head-data" id="headData">--</div>
+    <div class="head-time"><b id="headTime">--:--:-- --/--/----</b></div>
+  </div>
+
+  <a class="back" id="backLink" href="gauges.html">&larr; Torna ai gauges</a>
+
+  <div class="pickers">
+    <select class="picker" id="monthPicker"></select>
+    <select class="picker" id="yearPicker"></select>
+    <select class="picker" id="periodPicker"></select>
+  </div>
+  <div id="archiveArea"></div>
+  <div id="chartsArea"></div>
+  <div class="note" id="archiveNote"></div>
+
+</div>
+
+<script>
+/* =========================================
+   STAZIONE DAL LINK (stessi parametri dei gauges)
+   ?station=...&source=...&name=...
+========================================= */
+
+function normalizeSource(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+const params    = new URLSearchParams(window.location.search);
+const stationId = params.get("station");
+const network   = normalizeSource(params.get("source"));
+const nameParam = params.get("name");
+
+document.getElementById("backLink").href = "gauges.html" + window.location.search;
+
+
+/* =========================================
+   DATI ATTUALI: configurazione per rete
+========================================= */
+
+const BASE = "https://api-stazioni-meteo.eggittof.workers.dev/";
+const ARCHIVE_BASE = "https://archivio-eventi.eggittof.workers.dev";
+
+const CFG = {
+    omirl: {
+        urls: [BASE + "omirl.json"],
+        match: s => s.id,
+        f: { t: ["temp"], h: ["hum"], w: ["windValue", "wind"], d: ["windDir"], r: ["rainDaily"] },
+        arc: { t: ["omirl_T"], r: ["omirl"] }
+    },
+    ignorete: {
+        urls: [BASE + "ignorete.json"],
+        match: s => s.id ?? s.name ?? s.N,
+        f: { t: ["T", "temp"], h: ["H", "hum"], w: ["V", "windValue", "wind"], d: ["windDir", "VD"], r: ["R", "rainDaily"] },
+        arc: { t: ["ignorete_T"], r: ["ignorete"] }
+    },
+    limet: {
+        urls: [BASE + "limet.json", BASE + "limet2.json"],
+        match: s => s.N,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: [], r: ["R"] },
+        arc: { t: ["limet1_T", "limet2_T"], r: ["limet1", "limet2"] }
+    },
+    acronet: {
+        urls: [BASE + "gepo.json"],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: ["VD"], r: ["R"] },
+        arc: { t: ["gepo_T"], r: ["gepo"] }
+    },
+    comunedigenova: {
+        urls: [BASE + "comuneGenova.json"],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: ["W"], d: ["WD"], r: ["R"] },
+        arc: { t: ["comuneGenova_T"], r: ["comuneGenova"] }
+    },
+    "3r": {
+        urls: [BASE + "meteo3rpiemonte.json"],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: ["VD", "WD"], r: ["R"] },
+        arc: { t: ["3r_T"], r: ["3r"] }
+    },
+    dma: {
+        urls: [BASE + "asti-test.json"],
+        match: s => s.name,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: [], r: ["R"] },
+        arc: { t: ["dma_T"], r: ["dma"] }
+    },
+    weatherlink: {
+        urls: [BASE + "SoluzioniMeteo.json"],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: [], r: ["R"] },
+        arc: { t: ["soluzionimeteo_T"], r: ["soluzionimeteo"] }
+    },
+    parcodiportofino: {
+        urls: [BASE + "portofino.json"],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: ["V"], d: ["VD"], r: ["R"] },
+        arc: { t: ["portofino_T"], r: ["portofino"] }
+    },
+    wunderground: {
+        // nessun json pubblico: i dati attuali sono l'ultimo minuto salvato nel worker
+        fromArchive: true,
+        urls: [],
+        match: s => s.id,
+        f: { t: ["T"], h: ["H"], w: [], d: [], r: ["R"] },
+        arc: { t: ["wu_T"], r: ["wu"] }
+    }
+};
+
+// alias: accetta anche ?source=wu
+CFG.wu = CFG.wunderground;
+
+function toNum(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = parseFloat(String(v).replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+}
+
+function pick(raw, keys) {
+    for (const k of keys) {
+        if (raw[k] !== undefined && raw[k] !== null && raw[k] !== "") return toNum(raw[k]);
+    }
+    return null;
+}
+
+const DIRS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+
+function dirLabel(deg) {
+    return DIRS[Math.round(deg / 45) % 8];
+}
+
+let currentName = nameParam || stationId || "Stazione non trovata";
+
+// id con cui la stazione potrebbe essere salvata nell'archivio
+let archiveIds = stationId ? [String(stationId).trim()] : [];
+
+// ultima lettura della stazione (serve per max/min di OMIRL)
+let currentRaw = null;
+
+function collectArchiveIds(raw) {
+    const list = [];
+    const add = v => {
+        if (v === undefined || v === null || v === "") return;
+        const s = String(v).trim();
+        if (s && !list.includes(s)) list.push(s);
+    };
+
+    if (network === "dma") add(raw.id);
+    add(stationId);
+    add(raw.id);
+    add(raw.code);
+    add(raw.shortCode);
+    add(raw.name);
+    add(raw.N);
+
+    archiveIds = list;
+}
+
+// Wunderground: ultimo valore salvato negli ultimi 15 minuti dal worker dell'archivio
+async function loadCurrentFromArchive(id) {
+
+    const from = new Date(Date.now() - 15 * 60000).toISOString().slice(0, 19) + "Z";
+
+    const last = async function (src) {
+        try {
+            const d = await getJson(
+                ARCHIVE_BASE + "/export?src=" + src +
+                "&from=" + encodeURIComponent(from) + "&limit=60"
+            );
+
+            const idx = (d.stations || []).indexOf(id);
+
+            if (idx < 0) return null;
+
+            const rows = d.rows || [];
+
+            for (let i = rows.length - 1; i >= 0; i--) {
+                const v = toNum(String(rows[i][1]).split(",")[idx]);
+
+                if (v !== null) return v;
+            }
+        } catch (err) {
+            console.warn("Dati attuali non disponibili per", src, err);
+        }
+
+        return null;
+    };
+
+    const [T, H, R] = await Promise.all([last("wu_T"), last("wu_H"), last("wu")]);
+
+    if (T === null && H === null && R === null) return null;
+
+    return { id: id, N: nameParam || id, T: T, H: H, R: R };
+}
+
+async function loadCurrent() {
+
+    const cfg = CFG[network];
+
+    if (!stationId || !cfg) {
+        document.getElementById("headName").textContent = currentName;
+        document.getElementById("headData").textContent = "--";
+        return;
+    }
+
+    const wanted = String(stationId).trim().toLowerCase();
+
+    try {
+
+        let raw = null;
+
+        if (cfg.fromArchive) raw = await loadCurrentFromArchive(String(stationId).trim());
+
+        for (const url of cfg.urls) {
+
+            const res = await fetch(url + "?_=" + Date.now());
+            if (!res.ok) continue;
+
+            const json = await res.json();
+            const list = Array.isArray(json) ? json : (json.stations || []);
+
+            const matches = list.filter(s => s && String(cfg.match(s) ?? "").trim().toLowerCase() === wanted);
+
+            // nomi doppi: preferisco la stazione che ha la temperatura
+            raw = matches.find(s => pick(s, cfg.f.t) !== null) || matches[0] || null;
+
+            if (raw) break;
+        }
+
+        if (!raw) throw new Error("stazione non trovata");
+
+        collectArchiveIds(raw);
+        currentRaw = raw;
+
+        // DMA: il titolo è il nome della stazione, non l'id
+        if (network === "dma" && raw.name) currentName = raw.name;
+
+        const t = pick(raw, cfg.f.t);
+        const h = pick(raw, cfg.f.h);
+        const w = pick(raw, cfg.f.w);
+        const d = pick(raw, cfg.f.d);
+        const r = pick(raw, cfg.f.r);
+
+        const parts = [];
+
+        if (t !== null) parts.push(t.toFixed(1) + "°c");
+        if (h !== null) parts.push(Math.round(h) + "%");
+        if (w !== null) parts.push(w.toFixed(1) + " km/h" + (d !== null ? " " + dirLabel(d) : ""));
+        if (r !== null) parts.push(r.toFixed(1) + " mm");
+
+        document.getElementById("headData").textContent = parts.length ? parts.join(" - ") : "--";
+
+    } catch (err) {
+        console.error("Dati attuali non disponibili:", err);
+        document.getElementById("headData").textContent = "--";
+    }
+
+    document.getElementById("headName").textContent = currentName;
+    document.title = currentName + " · Anomalie";
+}
+
+
+/* =========================================
+   OROLOGIO: 19:36:34 01/11/2026
+========================================= */
+
+function tickClock() {
+    const now = new Date();
+    document.getElementById("headTime").textContent =
+        now.toLocaleTimeString("it-IT") + " " +
+        now.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+
+/* =========================================
+   COSTANTI
+========================================= */
+
+const MONTHS = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+                "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+const SHORT = MONTHS.map(function (m) { return m.slice(0, 3); });
+
+// 29/02 compreso: la posizione di ogni giorno è la stessa in tutti gli anni
+const LEAP_OFFSET = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
+
+const TOTAL_FROM = 1960;   // primo anno cercato
+const OLD_UNTIL  = 1999;   // fino a quest'anno solo archivio vecchio (massima e minima)
+const OLD_MAX    = 2010;   // l'archivio vecchio arriva al 2010
+
+const COVER         = 0.8;   // quota minima di giorni con anomalia per contare un mese
+const MIN_YEAR_DAYS = 310;   // giorni minimi con anomalia per contare un anno
+const MIN_CLIM      = 20;    // campioni minimi per calcolare la normale di un giorno
+const SMOOTH        = 7;     // la normale di un giorno è la media di +/- 7 giorni
+
+const UP_COLOR = "#ff8989";  // giorni sopra media
+const DN_COLOR = "#85adff";  // giorni sotto media
+const EQ_COLOR = "#808080";
+
+const today = new Date();
+const cy = today.getFullYear();
+const cm = today.getMonth() + 1;
+
+
+/* =========================================
+   MENU: mese (con "Anno"), anno (con "Totale"), periodo della normale
+========================================= */
+
+const monthPicker  = document.getElementById("monthPicker");
+const yearPicker   = document.getElementById("yearPicker");
+const periodPicker = document.getElementById("periodPicker");
+
+MONTHS.forEach(function (m, i) {
+    const o = document.createElement("option");
+    o.value = String(i + 1);
+    o.textContent = m;
+    monthPicker.appendChild(o);
+});
+
+(function () {
+    const o = document.createElement("option");
+    o.value = "0";
+    o.textContent = "Anno";
+    monthPicker.appendChild(o);
+})();
+
+(function () {
+    const o = document.createElement("option");
+    o.value = "T";
+    o.textContent = "Totale";
+    yearPicker.appendChild(o);
+})();
+
+for (let y = Math.max(2026, cy); y >= TOTAL_FROM; y--) {
+    const o = document.createElement("option");
+    o.value = String(y);
+    o.textContent = String(y);
+    yearPicker.appendChild(o);
+}
+
+const PERIODS = [
+    ["1981-2010", "Normale 1981–2010"], ["1961-1990", "Normale 1961–1990"], ["1971-2000", "Normale 1971–2000"],
+    ["1991-2020", "Normale 1991–2020"], ["2001-2030", "Normale 2001–2030"], ["all", "Normale: tutti gli anni"]
+];
+
+const PERIOD_LABEL = {};
+
+PERIODS.forEach(function (p) {
+    PERIOD_LABEL[p[0]] = p[1];
+
+    const o = document.createElement("option");
+    o.value = p[0];
+    o.textContent = p[1];
+    periodPicker.appendChild(o);
+});
+
+const FIELDS = ["max", "min", "mean"];
+const TCODE  = { max: "TEMP. MAX", min: "TEMP. MIN", mean: "TEMP. MEAN" };
+const ACODE  = { max: "ANOM. MAX", min: "ANOM. MIN", mean: "ANOM. MEAN" };
+
+// intestazioni delle tabelle: TMAX TMIN TMED AMAX AMIN AMED
+const REPORT_HEADS = FIELDS.map(function (f) { return TCODE[f]; }).concat(FIELDS.map(function (f) { return ACODE[f]; }));
+
+monthPicker.value  = String(cm);
+yearPicker.value   = String(Math.max(2026, cy));
+periodPicker.value = "1981-2010";
+
+function isYearMode()  { return monthPicker.value === "0"; }
+function isTotalMode() { return yearPicker.value === "T"; }
+
+function refRange() {
+    const v = periodPicker.value;
+
+    if (v === "all") return [TOTAL_FROM, cy];
+
+    const p = v.split("-").map(Number);
+
+    return [p[0], Math.min(p[1], cy)];
+}
+
+function daysIn(y, m) { return new Date(y, m, 0).getDate(); }
+
+
+/* =========================================
+   COLORI: scala delle temperature e scala delle anomalie
+========================================= */
+
+function getTempColor(value){
+  if (value < -15) return "#f54dff";
+  if (value < -10) return "#c65bff";
+  if (value < -8) return "#9650ff";
+  if (value < -6) return "#775ae9";
+  if (value < -4) return "#4d54ff";
+  if (value < -2) return "#1f7eb9";
+  if (value <= 0) return "#539eb0";
+  if (value < 2) return "#67bac8";
+  if (value < 4) return "#5ac5ba";
+  if (value < 6) return "#489c7e";
+  if (value < 8) return "#3b9459";
+  if (value < 10) return "#378537";
+  if (value < 12) return "#51a31b";
+  if (value < 14) return "#6fbf32";
+  if (value < 16) return "#98cc4a";
+  if (value < 18) return "#dec800";
+  if (value < 20) return "#f5be40";
+  if (value < 22) return "#fa9d40";
+  if (value < 24) return "#f0752f";
+  if (value < 26) return "#d4582f";
+  if (value < 28) return "#d14f4f";
+  if (value < 30) return "#b05151";
+  if (value < 32) return "#994848";
+  if (value < 34) return "#743e3e";
+  if (value < 36) return "#b874ac";
+  if (value < 38) return "#ea7bea";
+  if (value < 40) return "#725872";
+  if (value < 42) return "#747474";
+  if (value < 44) return "#5a433e";
+  if (value < 46) return "#785c55";
+  if (value > 46) return "#9b8987";
+  return "#ff5c5c";
+}
+
+function getAnomalyColor(value){
+
+  // =========================
+  // ANOMALIE NEGATIVE
+  // =========================
+  if (value < 0) {
+    if (value > -0.5) return "#abdcff";
+    else if (value > -1) return "#a4d1fd";
+    else if (value > -1.5) return "#abbbff";
+    else if (value > -2) return "#85adff";
+    else if (value > -2.5) return "#618dff";
+    else if (value > -3) return "#4372ff";
+    else if (value > -3.5) return "#065bff";
+    else if (value > -4) return "#014cdd";
+    else if (value > -4.5) return "#3232ff";
+    else if (value > -5) return "#0034e8";
+    else if (value > -6) return "#0033ad";
+    else if (value > -7) return "#00338e";
+    else if (value > -8) return "#001d69";
+    else if (value > -9) return "#00034f";
+    else if (value > -10) return "#683a78";
+    else if (value > -11) return "#584280";
+    else if (value > -12) return "#82667b";
+    else if (value > -13) return "#887179";
+    else if (value > -14) return "#383838";
+    else return "#000000";
+  }
+
+  // =========================
+  // ANOMALIE POSITIVE
+  // =========================
+  if (value > 0) {
+    if (value < 0.5) return "#dabbb2";
+    else if (value < 1) return "#f5bcaa";
+    else if (value < 1.5) return "#ffbea4";
+    else if (value < 2) return "#ffa28f";
+    else if (value < 2.5) return "#ff8989";
+    else if (value < 3) return "#f96262";
+    else if (value < 3.5) return "#dd4c4c";
+    else if (value < 4) return "#df4444";
+    else if (value < 4.5) return "#c04040";
+    else if (value < 5) return "#ab4646";
+    else if (value < 6) return "#974646";
+    else if (value < 7) return "#783333";
+    else if (value < 8) return "#6a3c3c";
+    else if (value < 9) return "#bb5275";
+    else if (value < 10) return "#b55b79";
+    else if (value < 11) return "#a37685";
+    else if (value < 12) return "#796e72";
+    else if (value < 13) return "#515151";
+    else return "#000000";
+  }
+
+  // anomalia nulla
+  return "#cfcfcf";
+}
+
+const r1 = function (v) { return Math.round(v * 10) / 10; };
+
+// colore dell'anomalia in base al valore mostrato (arrotondato al decimo)
+function anomGlow(v) { return getAnomalyColor(r1(v)); }
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function fmtT(v) { return v.toFixed(1) + "°"; }
+
+function fmtA(v) {
+    const r = r1(v);
+
+    return (r > 0 ? "+" : "") + r.toFixed(1) + "°";
+}
+
+function fmtDate(o) {
+    return pad2(o.d) + "/" + pad2(o.m) + (o.y ? "/" + o.y : "");
+}
+
+
+/* =========================================
+   ARCHIVIO: dati da archivio-eventi (stessa logica di archivio.html)
+
+   /archivio?src=<serie>&mese=MMYY&st=<stazione>
+     serie temperatura (<fonte>_T): "TMAX, TMED, TMIN" per ogni giorno
+   Il giorno di oggi, se non è ancora in archivio, si calcola dalle righe al minuto.
+========================================= */
+
+async function getJson(url) {
+    const res = await fetch(url);
+
+    if (!res.ok) throw new Error("HTTP " + res.status);
+
+    return res.json();
+}
+
+let availablePromise = null;
+
+function getAvailable() {
+    if (!availablePromise) {
+        availablePromise = getJson(ARCHIVE_BASE + "/archivio")
+            .then(function (j) {
+                const s = new Set();
+                (j.disponibili || []).forEach(function (r) { s.add(r.mese + "|" + r.src); });
+                return s;
+            })
+            .catch(function () { return null; });
+    }
+
+    return availablePromise;
+}
+
+async function fetchArchiveSeries(srcs, mese) {
+
+    const avail = await getAvailable();
+
+    for (const src of srcs) {
+
+        if (avail && !avail.has(mese + "|" + src)) continue;
+
+        for (const id of archiveIds) {
+            try {
+                const data = await getJson(
+                    ARCHIVE_BASE + "/archivio?src=" + encodeURIComponent(src) +
+                    "&mese=" + mese + "&st=" + encodeURIComponent(id)
+                );
+
+                const str = data.stations && data.stations[id];
+
+                if (str) return { arr: str.split(",").map(function (s) { return s.trim(); }), src: src, id: id };
+            } catch (err) {
+                console.warn("Archivio non disponibile per", src, id, err);
+            }
+        }
+    }
+
+    return null;
+}
+
+// cache dei mesi già caricati (il mese in corso no, perché cambia)
+const monthCache = new Map();
+
+function fetchMonthCached(month, year) {
+
+    if (cy === year && cm === month) return fetchMonthData(month, year);
+
+    const k = month + "-" + year;
+
+    if (!monthCache.has(k)) monthCache.set(k, fetchMonthData(month, year));
+
+    return monthCache.get(k);
+}
+
+// esegue le richieste a gruppi, per non sommergere il server
+async function runPool(tasks, limit) {
+    const out = new Array(tasks.length);
+    let next = 0;
+
+    async function worker() {
+        while (true) {
+            const i = next++;
+
+            if (i >= tasks.length) return;
+
+            out[i] = await tasks[i]();
+        }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+
+    return out;
+}
+
+// Righe al minuto di oggi per una stazione: restituisce l'array dei valori numerici
+const EXCLUDED_TEMPS = ["-44.9", "-17.8", "-67.8"];
+
+async function fetchTodayValues(srcs, fromIso, isTemp) {
+    for (const src of srcs) {
+        try {
+            const data = await getJson(
+                ARCHIVE_BASE + "/export?src=" + encodeURIComponent(src) +
+                "&from=" + encodeURIComponent(fromIso) + "&limit=2000"
+            );
+
+            const ids = data.stations || [];
+            let idx = -1;
+
+            for (const id of archiveIds) {
+                idx = ids.indexOf(id);
+                if (idx >= 0) break;
+            }
+
+            if (idx < 0) continue;
+
+            const values = [];
+
+            // salti bruschi (>= 1° entro 2 min) solo per le temperature di Portofino
+            const despike = isTemp && network === "parcodiportofino";
+            let lastV = null, lastM = 0;
+
+            for (const row of data.rows || []) {
+                const v = toNum(String(row[1]).split(",")[idx]);
+
+                if (v === null) continue;
+
+                // temperature errate da escludere (come nell'archivio)
+                if (isTemp && EXCLUDED_TEMPS.indexOf(v.toFixed(1)) >= 0) continue;
+
+                if (despike) {
+                    const rm = Math.floor(Date.parse(row[0]) / 60000);
+
+                    if (lastV !== null && rm - lastM <= 2 && Math.abs(v - lastV) >= 1) continue;
+
+                    lastV = v;
+                    lastM = rm;
+                }
+
+                values.push(v);
+            }
+
+            if (values.length) return values;
+        } catch (err) {
+            console.warn("Export non disponibile per", src, err);
+        }
+    }
+
+    return null;
+}
+
+/* Archivio vecchio (1960-2010): solo massima e minima.
+   UNA richiesta per serie con tutti gli anni. */
+let oldPromise = null;
+
+function loadOldAll() {
+
+    if (!oldPromise) {
+        oldPromise = (async function () {
+
+            const res = { old_max: {}, old_min: {} };
+
+            for (const src of ["old_max", "old_min"]) {
+
+                for (const id of archiveIds) {
+
+                    try {
+                        const d = await getJson(
+                            ARCHIVE_BASE + "/archivio?src=" + src +
+                            "&anno=" + TOTAL_FROM + "-" + OLD_MAX +
+                            "&st=" + encodeURIComponent(id)
+                        );
+
+                        const ys = d.stations && d.stations[id];
+
+                        if (!ys) continue;
+
+                        Object.keys(ys).forEach(function (y) {
+
+                            const vals = ys[y].split(",").map(function (s) { return s.trim(); });
+                            const months = [];
+                            let off = 0;
+
+                            for (let m = 1; m <= 12; m++) {
+                                const dim = daysIn(Number(y), m);
+                                months.push(vals.slice(off, off + dim));
+                                off += dim;
+                            }
+
+                            res[src][y] = months;
+                        });
+
+                        break;   // stazione trovata con questo id
+                    } catch (err) {
+                        console.warn("Archivio vecchio non disponibile per", src, id, err);
+                    }
+                }
+            }
+
+            return res;
+        })();
+    }
+
+    return oldPromise;
+}
+
+async function fetchOldMonth(month, year, out, days) {
+
+    const old = await loadOldAll();
+
+    [["old_max", "tmax"], ["old_min", "tmin"]].forEach(function (p) {
+
+        const ym = old[p[0]][year];
+
+        if (!ym) return;
+
+        ym[month - 1].forEach(function (v, i) {
+            if (v !== "" && i < days) {
+                out[p[1]][i] = v;
+                out.has = true;
+            }
+        });
+    });
+
+    return out;
+}
+
+// UNA richiesta per serie e stazione, con tutti gli anni 2000..oggi
+const yearsCache = new Map();
+
+function loadYears(src) {
+    const k = src + "|" + archiveIds.join(",");
+
+    if (!yearsCache.has(k)) {
+        yearsCache.set(k, (async function () {
+            for (const id of archiveIds) {
+                try {
+                    const d = await getJson(
+                        ARCHIVE_BASE + "/archivio?src=" + encodeURIComponent(src) +
+                        "&anno=2000-" + cy + "&st=" + encodeURIComponent(id)
+                    );
+
+                    const ys = d.stations && d.stations[id];
+                    if (!ys) continue;
+
+                    const res = {};
+                    Object.keys(ys).forEach(function (y) {
+                        res[y] = ys[y].split(",").map(function (s) { return s.trim(); });
+                    });
+
+                    return res;
+                } catch (err) {
+                    console.warn("Archivio non disponibile per", src, id, err);
+                }
+            }
+            return {};
+        })());
+    }
+
+    return yearsCache.get(k);
+}
+
+async function pickMonth(srcs, year, month, per) {
+    for (const src of srcs) {
+        const arr = (await loadYears(src))[year];
+        if (!arr) continue;
+
+        let off = 0;
+        for (let m = 1; m < month; m++) off += daysIn(year, m);
+
+        const sl = arr.slice(off * per, (off + daysIn(year, month)) * per);
+        if (sl.some(function (v) { return v !== ""; })) return sl;
+    }
+    return null;
+}
+
+/* Dati di un mese: per ogni campo un array (indice = giorno - 1) di testi
+   oppure null se manca. Qui servono solo le temperature. */
+async function fetchMonthData(month, year) {
+
+    const cfg  = CFG[network];
+    const days = new Date(year, month, 0).getDate();
+
+    const out = {
+        has:   false,
+        tmax:  new Array(days).fill(null),
+        tmin:  new Array(days).fill(null),
+        tmean: new Array(days).fill(null)
+    };
+
+    if (!cfg || !archiveIds.length) return out;
+
+    const mese = String(month).padStart(2, "0") + String(year).slice(2);
+
+    // 3R: anche prima del 2000 la temperatura arriva dalla serie mensile 3r_T
+    if (network === "3r" && year <= OLD_UNTIL) {
+        const tempData = await fetchArchiveSeries(cfg.arc.t, mese);
+        const tempArr = tempData ? tempData.arr : null;
+
+        if (tempArr) {
+            out.has = tempArr.some(function (v) { return v !== ""; });
+
+            for (let d = 1; d <= days; d++) {
+                const tmax = tempArr[(d - 1) * 3];
+                const tmed = tempArr[(d - 1) * 3 + 1];
+                const tmin = tempArr[(d - 1) * 3 + 2];
+
+                if (tmax) out.tmax[d - 1] = tmax;
+                if (tmin) out.tmin[d - 1] = tmin;
+                if (tmed) out.tmean[d - 1] = tmed;
+            }
+        }
+
+        return out;
+    }
+
+    // per le altre reti, gli anni precedenti al 2000 usano l'archivio vecchio
+    if (year <= OLD_UNTIL) return fetchOldMonth(month, year, out, days);
+
+    const tempArr = await pickMonth(cfg.arc.t, year, month, 3);
+
+    out.has = !!tempArr;
+
+    // temperatura: 3 valori per giorno (TMAX, TMED, TMIN)
+    if (tempArr) {
+        for (let d = 1; d <= days; d++) {
+            const tmax = tempArr[(d - 1) * 3];
+            const tmed = tempArr[(d - 1) * 3 + 1];
+            const tmin = tempArr[(d - 1) * 3 + 2];
+
+            if (tmax) out.tmax[d - 1]  = tmax;
+            if (tmin) out.tmin[d - 1]  = tmin;
+            if (tmed) out.tmean[d - 1] = tmed;
+        }
+    }
+
+    // dal 2000 al 2010: il vecchio completa massima e minima nei giorni che il moderno non ha
+    if (year <= OLD_MAX) {
+        const old = await fetchOldMonth(month, year, {
+            has:  false,
+            tmax: new Array(days).fill(null),
+            tmin: new Array(days).fill(null)
+        }, days);
+
+        for (let i = 0; i < days; i++) {
+            if (out.tmax[i] === null && old.tmax[i] !== null) out.tmax[i] = old.tmax[i];
+            if (out.tmin[i] === null && old.tmin[i] !== null) out.tmin[i] = old.tmin[i];
+        }
+
+        if (old.has) out.has = true;
+    }
+
+    // giorno attuale ancora vuoto: uso i dati correnti di archivio-eventi
+    if (cy === year && cm === month) {
+
+        const day = today.getDate();
+
+        const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const fromIso = midnight.toISOString().slice(0, 19) + "Z";
+
+        const needTemp = out.tmax[day - 1] === null || out.tmin[day - 1] === null || out.tmean[day - 1] === null;
+
+        const tv = needTemp ? await fetchTodayValues(cfg.arc.t, fromIso, true) : null;
+
+        if (tv || (network === "omirl" && currentRaw)) {
+            // OMIRL: massima e minima le dà la stazione (tempHigh / tempLow)
+            const okT = function (v) { return v !== null && EXCLUDED_TEMPS.indexOf(v.toFixed(1)) < 0; };
+            const hMax = network === "omirl" && currentRaw ? toNum(currentRaw.tempHigh) : null;
+            const hMin = network === "omirl" && currentRaw ? toNum(currentRaw.tempLow) : null;
+
+            const max  = okT(hMax) ? hMax : (tv ? Math.max.apply(null, tv) : null);
+            const min  = okT(hMin) ? hMin : (tv ? Math.min.apply(null, tv) : null);
+            const mean = tv ? tv.reduce(function (a, b) { return a + b; }, 0) / tv.length : null;
+
+            if (max !== null && out.tmax[day - 1] === null)   out.tmax[day - 1]  = max.toFixed(1);
+            if (min !== null && out.tmin[day - 1] === null)   out.tmin[day - 1]  = min.toFixed(1);
+            if (mean !== null && out.tmean[day - 1] === null) out.tmean[day - 1] = mean.toFixed(1);
+
+            if (max !== null || min !== null || mean !== null) out.has = true;
+        }
+    }
+
+    return out;
+}
+
+function emptyMonth(year, month) {
+    const days = daysIn(year, month);
+
+    return {
+        has: false,
+        tmax:  new Array(days).fill(null),
+        tmin:  new Array(days).fill(null),
+        tmean: new Array(days).fill(null)
+    };
+}
+
+
+/* =========================================
+   NORMALE E ANOMALIE
+
+   Temperatura media del giorno = TMED dell'archivio; dove manca (archivio
+   vecchio, solo massima e minima) si usa (TMAX + TMIN) / 2.
+
+   Normale di un giorno = media di quella temperatura nel periodo scelto,
+   su una finestra di +/- 7 giorni attorno al giorno (con il 29/02 in griglia).
+   Anomalia = temperatura media del giorno - normale.
+========================================= */
+
+function dayValues(md) {
+    const n = md.tmax.length;
+    const out = { mean: new Array(n).fill(null), max: new Array(n).fill(null), min: new Array(n).fill(null) };
+
+    for (let i = 0; i < n; i++) {
+        const a = toNum(md.tmax[i]);
+        const b = toNum(md.tmin[i]);
+        const m = toNum(md.tmean[i]);
+
+        out.max[i] = a;
+        out.min[i] = b;
+
+        if (m !== null) out.mean[i] = m;
+        else if (a !== null && b !== null) out.mean[i] = (a + b) / 2;
+    }
+
+    return out;
+}
+
+let climCache = null;
+
+function getClim() {
+
+    const r = refRange();
+    const key = r[0] + "-" + r[1] + "|" + network + "|" + archiveIds.join(",");
+
+    if (!climCache || climCache.key !== key) {
+        climCache = { key: key, p: computeClim(r[0], r[1]) };
+    }
+
+    return climCache.p;
+}
+
+async function computeClim(y0, y1) {
+
+    const jobs = [];
+
+    for (let y = y0; y <= y1; y++) {
+        for (let m = 1; m <= 12; m++) {
+            if (y > cy || (y === cy && m >= cm)) continue;   // solo mesi chiusi
+            jobs.push({ y: y, m: m });
+        }
+    }
+
+    const S = {}, N = {};
+
+    FIELDS.forEach(function (f) {
+        S[f] = new Array(366).fill(0);
+        N[f] = new Array(366).fill(0);
+    });
+
+    const yearsWith = new Set();
+
+    await runPool(jobs.map(function (j) {
+        return async function () {
+            const md = await fetchMonthCached(j.m, j.y);
+            const dv = dayValues(md);
+
+            FIELDS.forEach(function (f) {
+                dv[f].forEach(function (v, i) {
+                    if (v === null) return;
+
+                    const k = LEAP_OFFSET[j.m - 1] + i;
+
+                    S[f][k] += v;
+                    N[f][k]++;
+                    yearsWith.add(j.y);
+                });
+            });
+        };
+    }), 6);
+
+    const clim = {};
+
+    FIELDS.forEach(function (f) {
+        clim[f] = new Array(366).fill(null);
+
+        for (let i = 0; i < 366; i++) {
+            let s = 0, n = 0;
+
+            for (let k = -SMOOTH; k <= SMOOTH; k++) {
+                const j = (i + k + 366) % 366;
+
+                s += S[f][j];
+                n += N[f][j];
+            }
+
+            if (n >= MIN_CLIM) clim[f][i] = s / n;
+        }
+    });
+
+    return { clim: clim, years: yearsWith.size, y0: y0, y1: y1 };
+}
+
+// un mese con temperatura, normale e anomalia per ogni giorno, per media, massima e minima
+function buildMo(md, y, m, clim) {
+
+    const tv = dayValues(md);
+    const days = tv.mean.length;
+
+    const t = {}, n = {}, a = {};
+
+    FIELDS.forEach(function (f) {
+        t[f] = tv[f];
+        n[f] = new Array(days).fill(null);
+        a[f] = new Array(days).fill(null);
+
+        for (let i = 0; i < days; i++) {
+            const c = clim[f][LEAP_OFFSET[m - 1] + i];
+
+            if (c !== null && c !== undefined) {
+                n[f][i] = c;
+
+                if (t[f][i] !== null) a[f][i] = t[f][i] - c;
+            }
+        }
+    });
+
+    return { y: y, m: m, days: days, t: t, n: n, a: a };
+}
+
+// giorni con anomalia per la grandezza scelta: [{ y, m, d, t, n, a }]
+function moList(mo, f) {
+    const out = [];
+
+    for (let i = 0; i < mo.days; i++) {
+        if (mo.a[f][i] !== null) out.push({ y: mo.y, m: mo.m, d: i + 1, t: mo.t[f][i], n: mo.n[f][i], a: mo.a[f][i] });
+    }
+
+    return out;
+}
+
+// riassunto di una lista di giorni: medie, anomalia, giorni sopra e sotto media
+function aggregate(list) {
+
+    if (!list.length) return null;
+
+    let st = 0, sn = 0, up = 0, dn = 0;
+
+    list.forEach(function (o) {
+        st += o.t;
+        sn += o.n;
+
+        const a = r1(o.a);
+
+        if (a > 0) up++;
+        else if (a < 0) dn++;
+    });
+
+    const c = list.length;
+
+    return { c: c, t: st / c, n: sn / c, a: (st - sn) / c, up: up, dn: dn };
+}
+
+function extreme(list, key, wantMax) {
+    let best = null;
+
+    list.forEach(function (o) {
+        if (best === null || (wantMax ? o[key] > best[key] : o[key] < best[key])) best = o;
+    });
+
+    return best;
+}
+
+function pct(n, tot) {
+    return tot ? Math.round(n / tot * 100) : 0;
+}
+
+
+/* =========================================
+   COMPONENTI HTML
+========================================= */
+
+function chip(main, sub, glow, cls) {
+    return '<span class="avg-chip sum' + (cls ? " " + cls : "") + '"' +
+           (glow ? ' style="--card-glow:' + glow + '"' : "") + ">" +
+           main + (sub ? "<small>" + sub + "</small>" : "") + "</span>";
+}
+
+function emptyChip() {
+    return '<span class="avg-chip sum empty">--</span>';
+}
+
+function flat(main, glow, title) {
+    return '<span class="avg-chip"' + (title ? ' title="' + title + '"' : "") + (glow ? ' style="--card-glow:' + glow + '"' : "") + ">" + main + "</span>";
+}
+
+function flatEmpty() {
+    return '<span class="avg-chip empty">--</span>';
+}
+
+function heads(first, list) {
+    return '<span class="avg-head first">' + first + "</span>" +
+           list.map(function (t) { return '<span class="avg-head">' + t + "</span>"; }).join("");
+}
+
+
+function hasAny(ags) {
+    return FIELDS.some(function (f) { return !!ags[f]; });
+}
+
+// { max, min, mean } di liste di giorni -> { max, min, mean } di riassunti
+function aggAll(lists) {
+    const o = {};
+
+    FIELDS.forEach(function (f) { o[f] = aggregate(lists[f]); });
+
+    return o;
+}
+
+/* riga di resoconto: TMAX TMIN TMED AMAX AMIN AMED
+   o = { total, excluded, tip, avgYears, tInfo, plainA, aInfo } */
+function reportRow(label, sub, ags, o) {
+
+    o = o || {};
+
+    const ex = o.excluded ? "excluded" : "";
+
+    let h = '<span class="avg-row-label' + (o.total ? " sum" : "") + (o.excluded ? " excluded" : "") + '"' +
+            (o.tip ? ' title="' + o.tip + '"' : "") + ">" + label + (sub ? "<small>" + sub + "</small>" : "") + "</span>";
+
+    FIELDS.forEach(function (f) {
+        const ag = ags && ags[f];
+
+        if (!ag) { h += emptyChip(); return; }
+
+        h += chip(fmtT(ag.t), "normale " + fmtT(ag.n) + (f === "mean" ? "<br>" + (o.tInfo || (ag.c + " giorni di dati")) : ""), getTempColor(ag.t), ex);
+    });
+
+    FIELDS.forEach(function (f) {
+        const ag = ags && ags[f];
+
+        if (!ag) { h += emptyChip(); return; }
+
+        let sub;
+
+        if (o.plainA) sub = o.aInfo || "anomalia media";
+        else if (o.avgYears) sub = "sopra " + (ag.up / o.avgYears).toFixed(1) + "<br>sotto " + (ag.dn / o.avgYears).toFixed(1) + " /anno";
+        else sub = "sopra " + ag.up + "<br>sotto " + ag.dn;
+
+        h += chip(fmtA(ag.a), sub, anomGlow(ag.a), ex);
+    });
+
+    return h;
+}
+
+// riga di estremi (valore più alto o più basso) per ogni colonna, con la data
+function extRow(label, lists, wantMax) {
+
+    let h = '<span class="avg-row-label sum">' + label + "</span>";
+
+    ["t", "a"].forEach(function (key) {
+        FIELDS.forEach(function (f) {
+            const l = lists[f];
+
+            if (!l.length) { h += emptyChip(); return; }
+
+            const e = extreme(l, key, wantMax);
+            const tag = (wantMax ? "ext. max." : "ext. min.") + " · " + fmtDate(e);
+
+            h += key === "t" ? chip(fmtT(e.t), tag, getTempColor(e.t)) : chip(fmtA(e.a), tag, anomGlow(e.a));
+        });
+    });
+
+    return h;
+}
+
+// riga con i giorni sopra (up) o sotto (dn) media, sotto le colonne delle anomalie
+function countRow(label, ags, key, color) {
+
+    let h = '<span class="avg-row-label sum">' + label + "</span>";
+
+    FIELDS.forEach(function () { h += "<span></span>"; });
+
+    FIELDS.forEach(function (f) {
+        const ag = ags[f];
+
+        h += ag ? chip(ag[key] + " gg", pct(ag[key], ag.c) + "% dei giorni", ag[key] ? color : EQ_COLOR) : emptyChip();
+    });
+
+    return h;
+}
+
+function panelTable(title, headFirst, rowsHtml) {
+    return '<div class="averages-panel"><div class="panel-title">' + title + '</div><div class="avg-grid c7">' +
+           heads(headFirst, REPORT_HEADS) + rowsHtml + "</div></div>";
+}
+
+// serie dei grafici: massima, media (tratteggiata), minima
+function tempSeries(get) {
+    return [["max", null], ["mean", "7 4"], ["min", null]].map(function (p) {
+        return { name: TCODE[p[0]], vals: rounded(get(p[0])), colorFn: tempColorFn, fmt: fmtT, dash: p[1] || undefined };
+    });
+}
+
+function anomSeries(get) {
+    return [["max", null], ["mean", "7 4"], ["min", null]].map(function (p) {
+        return { name: ACODE[p[0]], vals: rounded(get(p[0])), colorFn: anomColorFn, fmt: fmtA, dash: p[1] || undefined };
+    });
+}
+
+const LEG_T = [{ name: "TMAX" }, { name: "TMED", cls: "dash" }, { name: "TMIN" }];
+const LEG_A = [{ name: "AMAX" }, { name: "AMED", cls: "dash" }, { name: "AMIN" }];
+
+
+/* =========================================
+   NOTE IN FONDO ALLA PAGINA
+========================================= */
+
+let climInfo = "";
+
+function setNote(msg) {
+    document.getElementById("archiveNote").innerHTML = (msg ? msg + "<br>" : "") + climInfo;
+}
+
+function setClimInfo(cl) {
+
+    const lbl = PERIOD_LABEL[periodPicker.value] || "";
+
+    if (!cl.years) {
+        climInfo = lbl + ": nessun dato disponibile nel periodo, impossibile calcolare le anomalie.";
+        return;
+    }
+
+    climInfo = lbl + " calcolata su " + cl.years + (cl.years === 1 ? " anno" : " anni") + " con dati. " +
+        "Anomalia = temperatura media del giorno − normale dello stesso giorno (finestra di ±" + SMOOTH + " giorni). " +
+        "Dove manca la temperatura media si usa (max + min) / 2. Massime e minime hanno ciascuna la propria normale. Sotto ogni anomalia: giorni sopra e sotto media.";
+}
+
+
+/* =========================================
+   GRAFICI (linee, stessa grafica di archivio.html)
+========================================= */
+
+let chartsState = [];
+
+function niceStep(range, maxTicks) {
+    const raw = range / maxTicks;
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / pow;
+    const m = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
+
+    return m * pow;
+}
+
+function fmtAx(v) {
+    return String(Math.round(v * 10) / 10);
+}
+
+function legendHtml(items) {
+    return '<div class="chart-legend">' + items.map(function (it) {
+        return "<span><i" + (it.cls ? ' class="' + it.cls + '"' : "") + "></i>" + it.name + "</span>";
+    }).join("") + "</div>";
+}
+
+function chartPanel(id, title, legend) {
+    return '<div class="averages-panel"><div class="panel-title">' + title + "</div>" +
+           legendHtml(legend) + '<div class="chart-wrap" id="' + id + '"></div></div>';
+}
+
+function mountCharts(list) {
+    chartsState = list.map(function (c) {
+        return { wrap: document.getElementById(c.wrapId), cfg: c.cfg };
+    });
+
+    chartsState.forEach(function (c) { drawChart(c.wrap, c.cfg); });
+}
+
+function drawChart(wrap, cfg) {
+
+    if (!wrap) return;
+
+    const W = Math.max(280, wrap.clientWidth || 800);
+    const H = window.innerWidth <= 700 ? 280 : 340;
+
+    const padL = 46, padR = 22, padT = 18, padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const n = cfg.n;
+
+    const xFor = function (i) {
+        return n <= 1 ? padL + plotW / 2 : padL + i / (n - 1) * plotW;
+    };
+
+    const all = [];
+
+    cfg.series.forEach(function (s) {
+        s.vals.forEach(function (v) { if (v !== null) all.push(v); });
+    });
+
+    if (!all.length) {
+        wrap.innerHTML =
+            '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' +
+            '<text class="cg-empty" x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle">Nessun dato disponibile</text></svg>';
+        return;
+    }
+
+    // ----- scala verticale
+    let lMin = Math.min.apply(null, all), lMax = Math.max.apply(null, all);
+
+    if (cfg.minZero) lMin = Math.min(0, lMin);
+
+    if (cfg.zero) {
+        lMin = Math.min(0, lMin);
+        lMax = Math.max(0, lMax);
+    }
+
+    if (lMax - lMin < 1) lMax = lMin + 1;
+
+    const lStep = niceStep(lMax - lMin, 6);
+    const gMin = Math.floor(lMin / lStep) * lStep;
+
+    let gMax = Math.ceil(lMax / lStep) * lStep;
+    if (gMax <= gMin) gMax = gMin + lStep;
+
+    const divs = Math.max(1, Math.round((gMax - gMin) / lStep));
+
+    const yFor = function (v) {
+        return padT + (1 - (v - gMin) / (gMax - gMin)) * plotH;
+    };
+
+    // ----- punti di ogni serie
+    const pts = cfg.series.map(function (s) {
+        const list = [];
+
+        s.vals.forEach(function (v, i) {
+            if (v !== null) list.push({ i: i, v: v, x: xFor(i), y: yFor(v) });
+        });
+
+        return list;
+    });
+
+    // ----- tacche dell'asse orizzontale
+    let ticks = [];
+
+    if (cfg.tickAt) {
+        ticks = cfg.tickAt;
+    } else {
+        const minGap = cfg.minGap || 28;
+        const stepD = Math.max(1, Math.ceil(minGap / (n > 1 ? plotW / (n - 1) : minGap)));
+
+        for (let i = 0; i < n; i += stepD) ticks.push({ i: i, label: cfg.tickLabels[i] });
+    }
+
+    // ----- svg
+    let svg = "<defs>" +
+        '<filter id="ab' + cfg.id + '" filterUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '">' +
+        '<feGaussianBlur stdDeviation="8"/></filter>';
+
+    cfg.series.forEach(function (s, k) {
+        if (pts[k].length < 2 || s.thin) return;
+
+        let stops = "";
+
+        pts[k].forEach(function (p) {
+            stops += '<stop offset="' + ((p.x - padL) / plotW * 100).toFixed(2) + '%" stop-color="' + s.colorFn(p.v) + '"/>';
+        });
+
+        svg += '<linearGradient id="ag' + cfg.id + k + '" gradientUnits="userSpaceOnUse" x1="' + padL + '" y1="0" x2="' + (W - padR) + '" y2="0">' + stops + "</linearGradient>";
+    });
+
+    svg += "</defs>";
+
+    // griglia orizzontale e scala
+    for (let k = 0; k <= divs; k++) {
+        const y = padT + (1 - k / divs) * plotH;
+
+        svg += '<line class="cg-line" x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '"/>';
+        svg += '<text class="cg-label" x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + fmtAx(gMin + k * lStep) + "</text>";
+    }
+
+    // linea dello zero (anomalie)
+    if (cfg.zero && gMin < 0 && gMax > 0) {
+        const y0 = yFor(0).toFixed(1);
+
+        svg += '<line class="cg-line zero" x1="' + padL + '" y1="' + y0 + '" x2="' + (W - padR) + '" y2="' + y0 + '"/>';
+    }
+
+    // griglia verticale
+    ticks.forEach(function (t) {
+        const x = xFor(t.i).toFixed(1);
+
+        svg += '<line class="cg-line v" x1="' + x + '" y1="' + padT + '" x2="' + x + '" y2="' + (H - padB) + '"/>';
+        svg += '<text class="cg-label" x="' + x + '" y="' + (H - 8) + '" text-anchor="middle">' + t.label + "</text>";
+    });
+
+    svg += '<text class="cg-label" x="' + (padL - 8) + '" y="12" text-anchor="end" style="font-weight:600">' + (cfg.unitL || "") + "</text>";
+
+    // linee: alone colorato sfocato + linea chiara (tratteggiata per le serie "dash")
+    cfg.series.forEach(function (s, k) {
+
+        const segs = [];
+        let cur = [];
+
+        pts[k].forEach(function (p) {
+            if (cur.length && p.i - cur[cur.length - 1].i > 1) { segs.push(cur); cur = []; }
+            cur.push(p);
+        });
+
+        if (cur.length) segs.push(cur);
+
+        segs.forEach(function (seg) {
+
+            if (seg.length === 1) {
+                svg += '<circle cx="' + seg[0].x.toFixed(1) + '" cy="' + seg[0].y.toFixed(1) + '" r="3" fill="' + s.colorFn(seg[0].v) + '"/>';
+                return;
+            }
+
+            const line = seg.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
+
+            if (!s.thin) {
+                svg += '<polyline points="' + line + '" fill="none" stroke="url(#ag' + cfg.id + k + ')" stroke-width="10" filter="url(#ab' + cfg.id + ')" opacity="0.65" stroke-linecap="round" stroke-linejoin="round"/>';
+            }
+
+            svg += '<polyline points="' + line + '" fill="none" stroke="#f3ede0" stroke-width="' + (s.thin ? 1.5 : 2.2) + '" opacity="' + (s.thin ? 0.8 : 0.95) + '" stroke-linecap="round" stroke-linejoin="round"' + (s.dash ? ' stroke-dasharray="' + s.dash + '"' : "") + "/>";
+        });
+    });
+
+    // elementi dell'interazione
+    svg += '<line class="x-cross" x1="0" y1="' + padT + '" x2="0" y2="' + (H - padB) + '" stroke="rgba(243,237,224,.7)" stroke-width="1" style="display:none"/>';
+
+    cfg.series.forEach(function (s, k) {
+        svg += '<circle class="x-dot x-dot-' + k + '" r="5" cx="0" cy="0" stroke="#f3ede0" stroke-width="2" style="display:none"/>';
+    });
+
+    wrap.innerHTML =
+        '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + svg + "</svg>" +
+        '<div class="chart-tooltip"></div>';
+
+    // ----- interazione (mouse e touch)
+    const svgEl = wrap.querySelector("svg");
+    const tip   = wrap.querySelector(".chart-tooltip");
+    const cross = svgEl.querySelector(".x-cross");
+
+    const hide = function () {
+        tip.classList.remove("visible");
+        cross.style.display = "none";
+
+        cfg.series.forEach(function (s, k) {
+            svgEl.querySelector(".x-dot-" + k).style.display = "none";
+        });
+    };
+
+    const onMove = function (e) {
+
+        const x = e.clientX - svgEl.getBoundingClientRect().left;
+
+        if (x < padL - 6 || x > W - padR + 6) { hide(); return; }
+
+        let i = n <= 1 ? 0 : Math.round((x - padL) / plotW * (n - 1));
+        i = Math.max(0, Math.min(n - 1, i));
+
+        const cx = xFor(i);
+
+        cross.setAttribute("x1", cx);
+        cross.setAttribute("x2", cx);
+        cross.style.display = "";
+
+        let html = "<b>" + cfg.labels[i] + "</b>";
+
+        cfg.series.forEach(function (s, k) {
+
+            const v = s.vals[i];
+            const dot = svgEl.querySelector(".x-dot-" + k);
+
+            if (v === null) {
+                dot.style.display = "none";
+                html += '<br><span class="chip" style="background:#999"></span>' + s.name + ": --";
+                return;
+            }
+
+            const col = s.colorFn(v);
+
+            dot.setAttribute("cx", cx);
+            dot.setAttribute("cy", yFor(v));
+            dot.setAttribute("fill", col);
+            dot.style.display = "";
+
+            html += '<br><span class="chip" style="background:' + col + '"></span>' + s.name + ": " + s.fmt(v);
+        });
+
+        tip.innerHTML = html;
+        tip.classList.add("visible");
+
+        let left = cx + 14;
+
+        if (left + tip.offsetWidth > W) left = cx - 14 - tip.offsetWidth;
+
+        tip.style.left = Math.max(2, left) + "px";
+        tip.style.top = (padT + 6) + "px";
+    };
+
+    svgEl.addEventListener("pointermove", onMove);
+    svgEl.addEventListener("pointerdown", onMove);
+    svgEl.addEventListener("pointerleave", hide);
+}
+
+// ridisegno al cambio di larghezza della pagina
+if (window.ResizeObserver) {
+    let lastW = 0;
+
+    new ResizeObserver(function (entries) {
+        const w = Math.round(entries[0].contentRect.width);
+
+        if (w === lastW) return;
+
+        lastW = w;
+        chartsState.forEach(function (c) { drawChart(c.wrap, c.cfg); });
+    }).observe(document.getElementById("chartsArea"));
+}
+
+const tempColorFn = function (v) { return getTempColor(v); };
+const anomColorFn = function (v) { return getAnomalyColor(r1(v)); };
+const upColorFn   = function () { return UP_COLOR; };
+const dnColorFn   = function () { return DN_COLOR; };
+const gg = function (v) { return (Math.round(v * 10) / 10) + " gg"; };
+
+function rounded(arr) {
+    return arr.map(function (v) { return v === null ? null : r1(v); });
+}
+
+
+/* =========================================
+   VISTA MENSILE: elenco dei giorni, riepilogo e grafici
+========================================= */
+
+function renderMonth(mo) {
+
+    // ----- elenco dei giorni: TMAX TMIN TMED AMAX AMIN AMED
+    let html = '<div class="averages-panel"><div class="avg-grid c7">' + heads("Giorno", REPORT_HEADS);
+
+    for (let i = 0; i < mo.days; i++) {
+
+        html += '<span class="avg-row-label">' + (i + 1) + "</span>";
+
+        FIELDS.forEach(function (k) {
+            const t = mo.t[k][i], n = mo.n[k][i];
+
+            html += t !== null ? flat(fmtT(t), getTempColor(t), n !== null ? "normale " + fmtT(n) : "") : flatEmpty();
+        });
+
+        FIELDS.forEach(function (k) {
+            const a = mo.a[k][i], n = mo.n[k][i];
+
+            html += a !== null ? flat(fmtA(a), anomGlow(a), n !== null ? "normale " + fmtT(n) : "") : flatEmpty();
+        });
+    }
+
+    html += "</div></div>";
+
+    // ----- riepilogo mensile
+    const lists = {};
+
+    FIELDS.forEach(function (f) { lists[f] = moList(mo, f); });
+
+    const ags = aggAll(lists);
+
+    let sum = "";
+
+    if (hasAny(ags)) {
+        sum += heads("", REPORT_HEADS) +
+            reportRow("Medie mensili", "", ags, { total: true, plainA: true, aInfo: "anomalia mensile" }) +
+            extRow("Valori più alti", lists, true) +
+            extRow("Valori più bassi", lists, false) +
+            '<div class="avg-gap"></div>' +
+            countRow("Giorni sopra media", ags, "up", UP_COLOR) +
+            countRow("Giorni sotto media", ags, "dn", DN_COLOR);
+    }
+
+    html += '<div class="averages-panel"><div class="panel-title">Riepilogo mensile</div><div class="avg-grid c7">' + sum + "</div></div>";
+
+    document.getElementById("archiveArea").innerHTML = html;
+
+    // ----- grafici
+    const labels = [], ticksL = [];
+
+    for (let d = 1; d <= mo.days; d++) {
+        labels.push(pad2(d) + "/" + pad2(mo.m) + "/" + mo.y);
+        ticksL.push(String(d));
+    }
+
+    const base = { n: mo.days, labels: labels, tickLabels: ticksL, minGap: 28 };
+
+    document.getElementById("chartsArea").innerHTML =
+        chartPanel("chT", "Temperature", LEG_T) +
+        chartPanel("chA", "Anomalie giornaliere", LEG_A);
+
+    mountCharts([
+        { wrapId: "chT", cfg: Object.assign({}, base, { id: "MT", unitL: "°C", series: tempSeries(function (f) { return mo.t[f]; }) }) },
+        { wrapId: "chA", cfg: Object.assign({}, base, { id: "MA", unitL: "°C", zero: true, series: anomSeries(function (f) { return mo.a[f]; }) }) }
+    ]);
+}
+
+async function loadMonthView(token, cl) {
+
+    const month = Number(monthPicker.value);
+    const year  = Number(yearPicker.value);
+
+    const md = await fetchMonthCached(month, year);
+
+    if (token !== loadToken) return;
+
+    renderMonth(buildMo(md, year, month, cl.clim));
+
+    setNote(md.has ? "" : "Nessun dato in archivio per questo mese.");
+}
+
+
+/* =========================================
+   VISTA ANNUALE ("Anno" nel menu dei mesi):
+   resoconto settimanale e mensile + grafici
+   Le settimane vanno da lunedì a domenica, tagliate agli estremi dell'anno.
+========================================= */
+
+function renderYear(mos, year) {
+
+    // giorni dell'anno in ordine, per massima, minima e media
+    const ad = { max: [], min: [], mean: [] };
+    const dates = [], monthStart = [];
+
+    mos.forEach(function (mo) {
+        monthStart.push(dates.length);
+
+        for (let i = 0; i < mo.days; i++) {
+            dates.push({ y: year, m: mo.m, d: i + 1 });
+
+            FIELDS.forEach(function (f) {
+                ad[f].push({ y: year, m: mo.m, d: i + 1, t: mo.t[f][i], n: mo.n[f][i], a: mo.a[f][i] });
+            });
+        }
+    });
+
+    // ----- settimane (da lunedì a domenica, tagliate agli estremi dell'anno)
+    let weeks = [];
+    let cur = null;
+
+    dates.forEach(function (o, idx) {
+        const wd = new Date(o.y, o.m - 1, o.d).getDay();
+
+        if (!cur || wd === 1) {
+            cur = { num: weeks.length + 1, start: idx, end: idx };
+            weeks.push(cur);
+        }
+
+        cur.end = idx;
+    });
+
+    weeks.forEach(function (w) {
+        w.len = w.end - w.start + 1;
+        w.ags = {};
+        w.cnt = 0;
+
+        FIELDS.forEach(function (f) {
+            const l = ad[f].slice(w.start, w.end + 1).filter(function (o) { return o.a !== null; });
+
+            w.ags[f] = aggregate(l);
+            w.cnt = Math.max(w.cnt, l.length);
+        });
+
+        w.valid = w.cnt >= Math.ceil(w.len / 2);
+        w.first = dates[w.start];
+        w.last  = dates[w.end];
+    });
+
+    let lastW = -1;
+
+    weeks.forEach(function (w, i) { if (w.cnt) lastW = i; });
+
+    weeks = weeks.slice(0, lastW + 1);
+
+    // ----- mesi
+    const mAgg = mos.map(function (mo) {
+        const lists = {};
+        let cnt = 0;
+
+        FIELDS.forEach(function (f) {
+            lists[f] = moList(mo, f);
+            cnt = Math.max(cnt, lists[f].length);
+        });
+
+        return { lists: lists, ags: aggAll(lists), cnt: cnt, valid: cnt >= COVER * mo.days };
+    });
+
+    let totalDays = 0;
+    const pooled = { max: [], min: [], mean: [] };
+
+    mAgg.forEach(function (x) {
+        totalDays += x.cnt;
+
+        if (x.valid) FIELDS.forEach(function (f) { pooled[f] = pooled[f].concat(x.lists[f]); });
+    });
+
+    const yAgs = aggAll(pooled);
+
+    // ----- tabelle
+    let rowsW = "";
+
+    weeks.forEach(function (w) {
+        rowsW += reportRow("Sett. " + w.num,
+            pad2(w.first.d) + "/" + pad2(w.first.m) + " – " + pad2(w.last.d) + "/" + pad2(w.last.m), w.ags, {
+            excluded: w.cnt > 0 && !w.valid,
+            tip: "Dati insufficienti: " + w.cnt + " giorni su " + w.len
+        });
+    });
+
+    let rowsM = "";
+
+    mAgg.forEach(function (x, i) {
+        rowsM += reportRow(MONTHS[i], "", x.ags, {
+            excluded: x.cnt > 0 && !x.valid,
+            tip: "Dati insufficienti: " + x.cnt + " giorni su " + mos[i].days + " (esclusi dall'anno)"
+        });
+    });
+
+    rowsM += '<div class="avg-gap"></div>' + reportRow("Anno", "", yAgs, {
+        total: true,
+        excluded: totalDays > 0 && totalDays < MIN_YEAR_DAYS,
+        tip: "Dati insufficienti: " + totalDays + " giorni su " + MIN_YEAR_DAYS,
+        tInfo: pooled.mean.length + " giorni di dati"
+    });
+
+    document.getElementById("archiveArea").innerHTML =
+        panelTable("Resoconto settimanale · " + year, "Settimana", rowsW) +
+        panelTable("Resoconto mensile · " + year, "Mese", rowsM);
+
+    // ----- grafici
+    const labels = dates.map(function (o) { return pad2(o.d) + "/" + pad2(o.m) + "/" + o.y; });
+    const tickAt = monthStart.map(function (s, i) { return { i: s, label: SHORT[i] }; });
+
+    const daily = { n: dates.length, labels: labels, tickAt: tickAt };
+
+    const wLabels = weeks.map(function (w) {
+        return "Sett. " + w.num + " (" + pad2(w.first.d) + "/" + pad2(w.first.m) + " – " + pad2(w.last.d) + "/" + pad2(w.last.m) + ")";
+    });
+
+    const mUp = mAgg.map(function (x) { return x.ags.mean && x.valid ? x.ags.mean.up : null; });
+    const mDn = mAgg.map(function (x) { return x.ags.mean && x.valid ? x.ags.mean.dn : null; });
+
+    document.getElementById("chartsArea").innerHTML =
+        chartPanel("chT", "Temperature · giorno per giorno", LEG_T) +
+        chartPanel("chA", "Anomalie giornaliere", LEG_A) +
+        chartPanel("chW", "Anomalie settimanali", LEG_A) +
+        chartPanel("chM", "Anomalie mensili", LEG_A) +
+        chartPanel("chU", "Giorni sopra e sotto media per mese (TMED)", [{ name: "Sopra media" }, { name: "Sotto media", cls: "dash" }]);
+
+    mountCharts([
+        { wrapId: "chT", cfg: Object.assign({}, daily, { id: "YT", unitL: "°C", series: tempSeries(function (f) { return ad[f].map(function (o) { return o.t; }); }) }) },
+        { wrapId: "chA", cfg: Object.assign({}, daily, { id: "YA", unitL: "°C", zero: true, series: anomSeries(function (f) { return ad[f].map(function (o) { return o.a; }); }) }) },
+        {
+            wrapId: "chW",
+            cfg: {
+                id: "YW", n: weeks.length, labels: wLabels, tickLabels: weeks.map(function (w) { return String(w.num); }), minGap: 30,
+                unitL: "°C", zero: true,
+                series: anomSeries(function (f) { return weeks.map(function (w) { return w.ags[f] && w.valid ? w.ags[f].a : null; }); })
+            }
+        },
+        {
+            wrapId: "chM",
+            cfg: {
+                id: "YM", n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
+                unitL: "°C", zero: true,
+                series: anomSeries(function (f) { return mAgg.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].a : null; }); })
+            }
+        },
+        {
+            wrapId: "chU",
+            cfg: {
+                id: "YU", n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
+                unitL: "giorni", minZero: true, series: [
+                    { name: "Sopra media", vals: mUp, colorFn: upColorFn, fmt: gg },
+                    { name: "Sotto media", vals: mDn, colorFn: dnColorFn, fmt: gg, dash: "7 4" }
+                ]
+            }
+        }
+    ]);
+
+    return { excluded: mAgg.filter(function (x) { return x.cnt > 0 && !x.valid; }).length };
+}
+
+async function loadYear(token, cl) {
+
+    const year = Number(yearPicker.value);
+
+    setNote("Caricamento dell'anno…");
+
+    const mds = await Promise.all(
+        MONTHS.map(function (_, i) {
+            const m = i + 1;
+
+            // mesi futuri dell'anno in corso: niente da cercare
+            if (year === cy && m > cm) return Promise.resolve(emptyMonth(year, m));
+
+            return fetchMonthCached(m, year);
+        })
+    );
+
+    if (token !== loadToken) return;
+
+    const mos = mds.map(function (md, i) { return buildMo(md, year, i + 1, cl.clim); });
+
+    const res = renderYear(mos, year);
+
+    let msg = "";
+
+    if (!mds.some(function (x) { return x.has; })) msg = "Nessun dato in archivio per questo anno.";
+    else if (res.excluded) msg = "Righe grigie: dati insufficienti (mese sotto il " + Math.round(COVER * 100) + "% dei giorni, anno sotto i " + MIN_YEAR_DAYS + "), non incluse nell'anno.";
+
+    setNote(msg);
+}
+
+
+/* =========================================
+   VISTA TOTALE (anno = "Totale")
+   Mese scelto o "Anno": una riga per ogni anno con dati, più la riga Totale.
+   Grafici anno per anno: temperatura, anomalia, giorni sopra e sotto media.
+========================================= */
+
+async function loadTotal(token, cl) {
+
+    setNote("Caricamento…");
+
+    const isAnno = isYearMode();
+    const selM   = Number(monthPicker.value);
+
+    // un mese per ogni anno (oppure tutti i 12 mesi nella vista "Anno")
+    const jobs = [];
+
+    for (let y = TOTAL_FROM; y <= cy; y++) {
+        const ms = isAnno ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [selM];
+
+        ms.forEach(function (m) {
+            if (y === cy && m > cm) return;   // mesi futuri
+            jobs.push({ year: y, month: m });
+        });
+    }
+
+    const results = await runPool(jobs.map(function (j) {
+        return function () { return fetchMonthCached(j.month, j.year); };
+    }), 6);
+
+    if (token !== loadToken) return;
+
+    const per = {};
+
+    jobs.forEach(function (j, i) {
+
+        const mo = buildMo(results[i], j.year, j.month, cl.clim);
+
+        FIELDS.forEach(function (f) {
+
+            const l = moList(mo, f);
+
+            if (!l.length) return;
+
+            const e = per[j.year] || (per[j.year] = {
+                lists: { max: [], min: [], mean: [] },
+                cnts:  { max: 0, min: 0, mean: 0 },
+                cnt: 0
+            });
+
+            e.lists[f] = e.lists[f].concat(l);
+            e.cnts[f] += l.length;
+            e.cnt = Math.max(e.cnt, e.cnts[f]);
+        });
+    });
+
+    // anno valido: giorni sufficienti (vista Anno) oppure quota minima dei giorni del mese scelto
+    const valid = {};
+
+    Object.keys(per).forEach(function (y) {
+        valid[y] = isAnno
+            ? per[y].cnt >= MIN_YEAR_DAYS
+            : per[y].cnt >= COVER * daysIn(Number(y), selM);
+    });
+
+    const years = Object.keys(per).map(Number).sort(function (a, b) { return a - b; });
+
+    if (!years.length) {
+        document.getElementById("archiveArea").innerHTML = "";
+        document.getElementById("chartsArea").innerHTML = "";
+        setNote("Nessun dato in archivio.");
+        return;
+    }
+
+    // il Totale conta solo gli anni validi
+    const pooled = { max: [], min: [], mean: [] };
+
+    years.forEach(function (y) {
+        if (valid[y]) FIELDS.forEach(function (f) { pooled[f] = pooled[f].concat(per[y].lists[f]); });
+    });
+
+    const nValid = years.filter(function (y) { return valid[y]; }).length;
+    const totAgs = aggAll(pooled);
+
+    const what = isAnno ? "Anno" : MONTHS[selM - 1];
+
+    let rows = "";
+
+    years.forEach(function (y) {
+        rows += reportRow(String(y), "", aggAll(per[y].lists), {
+            excluded: !valid[y],
+            tip: "Dati insufficienti: " + per[y].cnt + " giorni (esclusi dal totale)"
+        });
+    });
+
+    rows += '<div class="avg-gap"></div>' + reportRow("Totale", "", totAgs, {
+        total: true,
+        avgYears: nValid || 1,
+        tInfo: pooled.mean.length.toLocaleString("it-IT") + " giorni di dati · " + nValid + (nValid === 1 ? " anno" : " anni")
+    });
+
+    document.getElementById("archiveArea").innerHTML = panelTable("Resoconto anno per anno · " + what, "Anno", rows);
+
+    // ----- grafici anno per anno (dal primo all'ultimo anno valido)
+    const vy = years.filter(function (y) { return valid[y]; });
+
+    if (!vy.length) {
+        document.getElementById("chartsArea").innerHTML = "";
+        setNote("Righe grigie: dati insufficienti, nessun anno valido per il totale.");
+        return;
+    }
+
+    const yFirst = vy[0], yLast = vy[vy.length - 1];
+
+    const yLabels = [];
+    const Y = { t: { max: [], min: [], mean: [] }, a: { max: [], min: [], mean: [] }, up: [], dn: [] };
+
+    for (let y = yFirst; y <= yLast; y++) {
+
+        yLabels.push(String(y));
+
+        const ags = valid[y] ? aggAll(per[y].lists) : null;
+
+        FIELDS.forEach(function (f) {
+            Y.t[f].push(ags && ags[f] ? ags[f].t : null);
+            Y.a[f].push(ags && ags[f] ? ags[f].a : null);
+        });
+
+        Y.up.push(ags && ags.mean ? ags.mean.up : null);
+        Y.dn.push(ags && ags.mean ? ags.mean.dn : null);
+    }
+
+    const meanOf = function (arr) {
+        const v = arr.filter(function (x) { return x !== null; });
+
+        return v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : null;
+    };
+
+    const constLine = function (v) {
+        return yLabels.map(function () { return v === null ? null : r1(v); });
+    };
+
+    const base = { n: yLabels.length, labels: yLabels, tickLabels: yLabels, minGap: 44 };
+
+    document.getElementById("chartsArea").innerHTML =
+        chartPanel("chT", "Temperature · anno per anno · " + what, LEG_T) +
+        chartPanel("chA", "Anomalie · anno per anno · " + what, LEG_A) +
+        chartPanel("chU", "Giorni sopra media (TMED) · anno per anno · " + what, [{ name: "Giorni sopra media" }, { name: "Media del periodo", cls: "dash" }]) +
+        chartPanel("chD", "Giorni sotto media (TMED) · anno per anno · " + what, [{ name: "Giorni sotto media" }, { name: "Media del periodo", cls: "dash" }]);
+
+    mountCharts([
+        { wrapId: "chT", cfg: Object.assign({}, base, { id: "TT", unitL: "°C", series: tempSeries(function (f) { return Y.t[f]; }) }) },
+        { wrapId: "chA", cfg: Object.assign({}, base, { id: "TA", unitL: "°C", zero: true, series: anomSeries(function (f) { return Y.a[f]; }) }) },
+        {
+            wrapId: "chU",
+            cfg: Object.assign({}, base, {
+                id: "TU", unitL: "giorni", minZero: true, series: [
+                    { name: "Giorni sopra media", vals: Y.up,                    colorFn: upColorFn, fmt: gg },
+                    { name: "Media del periodo",   vals: constLine(meanOf(Y.up)), colorFn: upColorFn, fmt: gg, dash: "7 4", thin: true }
+                ]
+            })
+        },
+        {
+            wrapId: "chD",
+            cfg: Object.assign({}, base, {
+                id: "TD", unitL: "giorni", minZero: true, series: [
+                    { name: "Giorni sotto media", vals: Y.dn,                    colorFn: dnColorFn, fmt: gg },
+                    { name: "Media del periodo",   vals: constLine(meanOf(Y.dn)), colorFn: dnColorFn, fmt: gg, dash: "7 4", thin: true }
+                ]
+            })
+        }
+    ]);
+
+    setNote(years.some(function (y) { return !valid[y]; })
+        ? "Righe grigie: dati insufficienti (" + (isAnno ? "anno sotto i " + MIN_YEAR_DAYS + " giorni" : "mese sotto il " + Math.round(COVER * 100) + "% dei giorni") + "), non incluse nel totale."
+        : "");
+}
+
+
+/* =========================================
+   SCELTA DELLA VISTA E CARICAMENTO
+========================================= */
+
+let loadToken = 0;
+
+function buildView() {
+    chartsState = [];
+    document.getElementById("archiveArea").innerHTML = "";
+    document.getElementById("chartsArea").innerHTML = "";
+}
+
+async function loadView() {
+
+    const token = ++loadToken;
+
+    const cfg = CFG[network];
+
+    if (!cfg || !archiveIds.length) {
+        setNote("Stazione non trovata o rete non collegata.");
+        return;
+    }
+
+    setNote("Calcolo della normale…");
+
+    let cl;
+
+    try {
+        cl = await getClim();
+    } catch (err) {
+        console.error("Normale non calcolabile:", err);
+
+        if (token === loadToken) setNote("Errore nel calcolo della normale.");
+
+        return;
+    }
+
+    if (token !== loadToken) return;
+
+    setClimInfo(cl);
+
+    if (isTotalMode()) await loadTotal(token, cl);
+    else if (isYearMode()) await loadYear(token, cl);
+    else await loadMonthView(token, cl);
+}
+
+function onPickerChange() {
+    buildView();
+    loadView();
+}
+
+monthPicker.addEventListener("change", onPickerChange);
+yearPicker.addEventListener("change", onPickerChange);
+periodPicker.addEventListener("change", onPickerChange);
+
+
+/* =========================================
+   AVVIO
+========================================= */
+
+buildView();
+
+tickClock();
+setInterval(tickClock, 1000);
+
+// prima i dati attuali (servono gli id della stazione), poi l'archivio
+loadCurrent().then(loadView);
+setInterval(loadCurrent, 10 * 1000);
+</script>
+</body>
+</html>
