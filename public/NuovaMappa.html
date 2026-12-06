@@ -111,7 +111,16 @@
   box-shadow:0 2px 10px rgba(0,0,0,.3);
   min-width:90px;
 }
-
+#periodBox{
+  display:none; position:absolute; bottom:70px; left:50%; transform:translateX(-50%);
+  z-index:1000; background:white; border-radius:10px; padding:8px 12px;
+  box-shadow:0 2px 10px rgba(0,0,0,.3); font-family:"Inter",sans-serif;
+  font-size:13px; text-align:center; max-width:90vw;
+}
+#periodBox .pbTitle{ font-weight:700; margin-bottom:6px; }
+#periodBox select{ font-family:"Inter",sans-serif; font-size:13px; padding:6px 8px;
+  border:1px solid #cfcfcf; border-radius:8px; background:#f5f5f5; cursor:pointer; }
+#periodNote{ font-size:11px; opacity:.65; margin-top:4px; }
 #variableMenu button{
   width:100%;
   border:none;
@@ -590,6 +599,19 @@
     <img src="/archivio.png" alt="Archivio">
   </button>
 </div>
+<div id="periodBox">
+  <div class="pbTitle">Periodo della media</div>
+  <select id="periodSelect">
+    <option value="default">Media predefinita</option>
+    <option value="1981-2010">Normale 1981–2010</option>
+    <option value="1961-1990">Normale 1961–1990</option>
+    <option value="1971-2000">Normale 1971–2000</option>
+    <option value="1991-2020">Normale 1991–2020</option>
+    <option value="2001-2030">Normale 2001–2030</option>
+    <option value="all">Normale: tutti gli anni</option>
+  </select>
+  <div id="periodNote"></div>
+</div>
 <div id="map"></div>
 
 <script>
@@ -1057,7 +1079,218 @@ function getMonthMeanClim(st) {
   }
   return null;
 }
+// ================= PERIODO DELLA MEDIA (da archivio) =================
+let periodData = null;
+const normalsCache = {};
 
+// serie di temperatura delle reti della regione corrente
+function normalsSrcs() {
+  return [...new Set(regionNets().flatMap(n => ARC_NETS[n].t))];
+}
+
+// UNA richiesta per periodo e regione (e un giorno)
+function fetchNormals(period) {
+  const [y0, y1] = periodRange(period);
+  const t = romeToday();
+  const srcs = normalsSrcs();
+  const key = period + "|" + srcs.join(",") + "|" + t.y + "-" + t.m + "-" + t.d;
+
+  if (!normalsCache[key]) {
+    normalsCache[key] = arcJson(
+      ARCHIVE_BASE + "/normali?src=" + encodeURIComponent(srcs.join(",")) +
+      "&dal=" + y0 + "&al=" + y1
+    ).catch(e => { delete normalsCache[key]; throw e; });
+  }
+
+  return normalsCache[key];
+}
+
+function arrToStats(a) {
+  return {
+    have: a[0], total: a[1],
+    hidden: a[1] === 0 || (a[1] - a[0]) > a[1] / 2,   // manca più della metà degli anni
+    daily: { max: a[2],  min: a[3],  mean: a[4] },
+    mFull: { max: a[5],  min: a[6],  mean: a[7] },
+    mTo:   { max: a[8],  min: a[9],  mean: a[10] },
+    mAct:  { max: a[11], min: a[12], mean: a[13] }
+  };
+}
+
+function lookupNormal(data, st) {
+  const srcs = ARC_NETS[st.source]?.t;
+  if (!data || !srcs) return null;
+
+  const ids = (st.archIds ?? [st.id]).map(String);
+
+  for (const s of srcs) {
+    const g = data.stations?.[s];
+    if (!g) continue;
+
+    for (const id of ids) if (g[id]) return arrToStats(g[id]);
+  }
+
+  return null;
+}
+
+// collega le medie alle stazioni attualmente sulla mappa (economico, si può chiamare spesso)
+function applyPeriodStats() {
+  periodStats = {};
+  if (!periodData) return;
+
+  Object.values(allStations).forEach(st => {
+    const s = lookupNormal(periodData, st);
+    if (s) periodStats[statKey(st)] = s;
+  });
+}
+
+async function ensurePeriodStats() {
+  const token = ++periodToken;
+  const note = document.getElementById("periodNote");
+
+  periodData = null;
+  periodStats = {};
+
+  if (normalPeriod === "default") { note.textContent = ""; updateLayer(); return; }
+
+  note.textContent = "Calcolo…";
+  updateLayer();
+
+  try {
+    const data = await fetchNormals(normalPeriod);
+    if (token !== periodToken) return;
+
+    periodData = data;
+    updateLayer();   // applica le medie e ridisegna
+
+    const all = Object.values(periodStats);
+    const shown = all.filter(s => !s.hidden).length;
+
+    note.textContent = shown + " stazioni su " + all.length +
+      " con almeno metà degli anni (" + data.dal + "–" + data.al + ")";
+  } catch (e) {
+    console.warn("Medie periodo:", e);
+    if (token === periodToken) note.textContent = "Medie non disponibili";
+  }
+}
+let normalPeriod = "default";
+let periodStats = {};            // chiave stazione -> statistiche del periodo scelto
+let periodToken = 0;
+
+const statKey = st => st.source + "|" + st.id;
+const r1p = v => Math.round(v * 10) / 10;
+
+function periodRange(v) {
+  const cy = new Date().getFullYear();
+  if (v === "all") return [1960, cy];
+  const p = v.split("-").map(Number);
+  return [p[0], p[1]];
+}
+
+async function arcJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+// scarica TUTTI gli anni della stazione (serie moderna 2000+ e vecchia 1960-2010), con cache
+
+
+// normale del giorno (finestra ±7), del mese intero e del mese "finora" + valori reali del mese in corso
+
+// valore da mostrare sul marker con il periodo scelto
+function periodMediaValue(st, mode) {
+  const s = periodStats[statKey(st)];
+  const isAnom = mode.endsWith("-anom");
+  if (!s || s.hidden) return { value: null, anom: isAnom };
+
+  const kind = mode.includes("max") ? "max" : mode.includes("min") ? "min" : "mean";
+  const isMonth = mode.startsWith("month");
+  let v = null;
+
+  if (!isMonth) {
+    const n = s.daily[kind];
+    if (n !== null) {
+      if (!isAnom) v = n;
+      else {
+        const act = kind === "max" ? st.tempHigh
+                  : kind === "min" ? st.tempLow
+                  : (st.tempMean ?? ((st.tempHigh != null && st.tempLow != null)
+                      ? (Number(st.tempHigh) + Number(st.tempLow)) / 2 : null));
+        v = act != null ? Number(act) - n : null;
+      }
+    }
+  } else {
+    if (!isAnom) v = s.mFull[kind];
+    else v = (s.mAct[kind] !== null && s.mTo[kind] !== null) ? s.mAct[kind] - s.mTo[kind] : null;
+  }
+  return { value: v, anom: isAnom };
+}
+
+document.getElementById("periodSelect").addEventListener("change", e => {
+  normalPeriod = e.target.value;
+  if (activePopup) activePopup.remove();
+  ensurePeriodStats();
+});
+
+function updatePeriodBox() {
+  document.getElementById("periodBox").style.display =
+    currentVariable === "media" ? "block" : "none";
+}
+
+// tabella delle medie nel popup (stile anomalie.html)
+async function fillMediaPopup(st) {
+  const el = document.getElementById("mediaStats");
+  if (!el) return;
+
+  if (!ARC_NETS[st.source]?.t.length) {
+    el.textContent = "Archivio non disponibile per questa rete";
+    return;
+  }
+
+  const per = normalPeriod === "default" ? "1981-2010" : normalPeriod;
+  try {
+    const data = await fetchNormals(per);
+    const s = lookupNormal(data, st);
+    if (!s) {
+      const b = document.getElementById("mediaStats");
+      if (b) b.textContent = "Dati di archivio non disponibili per questa stazione";
+      return;
+    }
+    const box = document.getElementById("mediaStats");
+    if (!box) return;                                   // popup già chiuso
+
+    const fT = v => v == null ? "--" : Number(v).toFixed(1) + "°";
+    const fA = v => v == null ? "--" : (r1p(v) > 0 ? "+" : "") + r1p(v).toFixed(1) + "°";
+    const aCol = v => v == null ? "inherit" : getColorMain("anom", r1p(v));
+
+    const todayAct = {
+      max: st.tempHigh, min: st.tempLow,
+      mean: st.tempMean ?? ((st.tempHigh != null && st.tempLow != null)
+              ? (Number(st.tempHigh) + Number(st.tempLow)) / 2 : null)
+    };
+    const rows = [["TMAX", "max"], ["TMED", "mean"], ["TMIN", "min"]];
+
+    const cell = (act, nor) => {
+      const a = (act != null && nor != null) ? Number(act) - nor : null;
+      return `<td>${fT(act)}</td><td style="opacity:.7">${fT(nor)}</td>` +
+             `<td style="font-weight:700;"><span style="display:inline-block;padding:1px 5px;border-radius:6px;background:${aCol(a)};color:#111">${fA(a)}</span></td>`;
+    };
+
+    let h = `<div style="font-size:11px;opacity:.7;margin-bottom:3px;">Normale ${per.replace("all","tutti gli anni")} · ${s.have}/${s.total} anni con dati${s.hidden ? " (dati insufficienti)" : ""}</div>`;
+    h += `<table style="width:100%;border-collapse:collapse;font-size:11.5px;text-align:center;">` +
+         `<tr style="opacity:.6"><td></td><td colspan="3">Oggi</td><td colspan="3">Mese finora</td></tr>` +
+         `<tr style="opacity:.6;font-size:10px"><td></td><td>reale</td><td>norm.</td><td>anom.</td><td>reale</td><td>norm.</td><td>anom.</td></tr>`;
+    rows.forEach(([lab, f]) => {
+      h += `<tr><td style="text-align:left;font-weight:600">${lab}</td>` +
+           cell(todayAct[f], s.daily[f]) + cell(s.mAct[f], s.mTo[f]) + `</tr>`;
+    });
+    h += `</table>`;
+    box.innerHTML = h;
+  } catch (e) {
+    const box = document.getElementById("mediaStats");
+    if (box) box.textContent = "Medie non disponibili";
+  }
+}
 // ================= GET VALUE =================
 function getValueAndColor(st) { 
  function getMonthToDateAverage(days) {
@@ -1215,7 +1448,11 @@ else if (currentVariable === "rainClim") {
     value = st.rainYearly;
     colorVariable = "rainClim";   // stessa scala colori della media annuale
   }
- 
+   if (currentVariable === "media" && normalPeriod !== "default") {
+    const pv = periodMediaValue(st, mode);
+    value = pv.value;
+    colorVariable = pv.anom ? "anom" : "media";
+  }
   if (value !== null) { 
     value = Number(value); 
     if (isNaN(value)) value = null; 
@@ -1569,6 +1806,8 @@ function getSourceLabel(source) {
   return SOURCE_LABELS[source] ?? "ALTRO";
 }
 function updateLayer() {
+  updatePeriodBox();
+    if (normalPeriod !== "default") applyPeriodStats();
   applyRainClimOverrides();
   applyYearRain();
   const isRainMean =
@@ -2119,25 +2358,17 @@ const windNote = (isWind && windDirDeg != null)
       }
 ${windNote}
       ${rainNote}
-
+      ${variable === "media" ? '<div id="mediaStats" style="margin-top:6px;font-size:11px;">Calcolo medie…</div>' : ""}
       <!-- 📊 PULSANTE GAUGES -->
-      <div style="margin-top:6px;">
-        <button
-          type="button"
-          style="
-            font-family:'Inter',sans-serif;
-            padding:4px 14px;
-            border:none;
-            border-radius:6px;
-            background:#bebebe;
-            color:white;
-            font-size:13px;
-            font-weight:600;
-            cursor:pointer;
-          "
-          onclick="window.open('${gaugesUrl}','gaugesWindow')">
-          📊 Gauges
-        </button>
+      <div style="margin-top:6px;display:flex;gap:6px;justify-content:center;">
+        <button type="button"
+          style="font-family:'Inter',sans-serif;padding:4px 14px;border:none;border-radius:6px;background:#bebebe;color:white;font-size:13px;font-weight:600;cursor:pointer;"
+          onclick="window.open('${gaugesUrl}','gaugesWindow')">📊 Gauges</button>
+        ${variable === "media" ? `<button type="button"
+          style="font-family:'Inter',sans-serif;padding:4px 14px;border:none;border-radius:6px;background:#e8a23a;color:white;font-size:13px;font-weight:600;cursor:pointer;"
+          onclick="window.open('anomalie.html?station=${encodeParam(id)}&source=${encodeParam(source)}&name=${encodeParam(name)}','anomalieWindow')">📈 Anomalie</button>` : ""}
+      </div>
+        ${variable === "media" ? `<button ...>📈 Anomalie</button>` : ""}
       </div>
 
     </div>
@@ -2159,6 +2390,7 @@ ${windNote}
     el.style.backgroundColor = "#e6e6e6";
     el.style.backgroundImage = `linear-gradient(${overlay}, ${overlay})`;
   }
+    if (variable === "media") fillMediaPopup(station);
 }
 // ================= ARCHIVIO: menu in basso a destra =================
 const ARCHIVE_BASE = "https://archivio-eventi.eggittof.workers.dev";
@@ -6172,7 +6404,8 @@ function setRegion(region){
   document.getElementById("regionButton").innerText =
     region.charAt(0).toUpperCase() + region.slice(1);
       if (currentVariable === "archive") loadArchiveDay();
-  loadYearRain();       // serie della nuova regione
+  loadYearRain();   
+  if (normalPeriod !== "default") ensurePeriodStats();   // le nuove stazioni arrivano con qualche secondo di ritardo      // serie della nuova regione
 }
 document.getElementById("regionButton").onclick = () => {
   const m = document.getElementById("regionMenu");
