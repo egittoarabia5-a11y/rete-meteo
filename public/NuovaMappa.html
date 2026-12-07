@@ -586,6 +586,12 @@
       <option value="tmax">Temp. max</option>
       <option value="tmin">Temp. min</option>
       <option value="tmean">Temp. media</option>
+      <option value="anMmean">Anomalia mensile · media</option>
+      <option value="anMmax">Anomalia mensile · max</option>
+      <option value="anMmin">Anomalia mensile · min</option>
+      <option value="anYmean">Anomalia annua · media</option>
+      <option value="anYmax">Anomalia annua · max</option>
+      <option value="anYmin">Anomalia annua · min</option>
       <option value="rain">Pioggia</option>
       <option value="accY">Accumulo annuo</option>
       <option value="accM">Accumulo mensile</option>
@@ -1230,11 +1236,13 @@ document.getElementById("periodSelect").addEventListener("change", e => {
   normalPeriod = e.target.value;
   if (activePopup) activePopup.remove();
   ensurePeriodStats();
+  if (currentVariable === "archive" && isAnomWhat(archiveState.what)) loadArchiveDay();
 });
 
 function updatePeriodBox() {
   document.getElementById("periodBox").style.display =
-    currentVariable === "media" ? "block" : "none";
+    (currentVariable === "media" ||
+     (currentVariable === "archive" && isAnomWhat(archiveState.what))) ? "block" : "none";
 }
 
 // tabella delle medie nel popup (stile anomalie.html)
@@ -1460,6 +1468,7 @@ else if (currentVariable === "rainClim") {
 
 const isAnom =
   (currentVariable === "media" && mediaAnomModes.includes(mode)) ||
+  (currentVariable === "archive" && isAnomWhat(archiveState.what)) ||
   (currentVariable === "rainClim" && (mode === "today-anom" || mode === "month-anom"));
 return {
   value,
@@ -1493,7 +1502,7 @@ function getPersonalFeatures() {
   // compaiono solo nell'Archivio, in Liguria, per giorno e tipo scelti
   if (currentVariable !== "archive" || currentRegion !== "liguria") return [];
   const s = archiveState;
-  if (isAccMode(s.what)) return [];
+  if (isAccMode(s.what) || isAnomWhat(s.what)) return [];
 
   const dateKey = s.year + "-" +
     String(s.month).padStart(2, "0") + "-" +
@@ -2479,12 +2488,15 @@ const arcWhat  = document.getElementById("arcWhat");
 const arcNote  = document.getElementById("arcNote");
 
 function isAccMode(w) { return w === "accY" || w === "accM" || w === "accYto" || w === "accMto"; }
+// anomalie mensili/annue: anMmean, anMmax, anMmin, anYmean, anYmax, anYmin
+function isAnomWhat(w) { return /^an[MY](mean|max|min)$/.test(w); }
 function isRainArchive() { return archiveState.what === "rain" || isAccMode(archiveState.what); }
 
 // scala colori: annuo = come media annuale, mensile = come media mensile
 function archiveColorVar() {
   const w = archiveState.what;
   if (w === "rain") return "rainDaily";
+  if (isAnomWhat(w)) return "anom";
   if (w === "accY" || w === "accYto") return "rainClim";
   if (w === "accM" || w === "accMto") return "rainClimMonth";
   return "temp";
@@ -2494,6 +2506,13 @@ function archiveTitle() {
   const s = archiveState;
   const dd = String(s.day).padStart(2, "0");
   const mm = String(s.month).padStart(2, "0");
+
+  if (isAnomWhat(s.what)) {
+    const kk = { mean: "media", max: "max", min: "min" }[s.what.slice(3)];
+    return s.what[2] === "M"
+      ? "Anomalia mensile " + kk + " · " + mm + "/" + s.year
+      : "Anomalia annua " + kk + " · " + s.year;
+  }
 
   if (s.what === "accY")   return "Accumulo annuo · " + s.year;
   if (s.what === "accM")   return "Accumulo mensile · " + mm + "/" + s.year;
@@ -2510,6 +2529,15 @@ function getArchiveValue(st) {
 
   const kind = isRainArchive() ? "r" : "t";
   if (!net[kind].length) return null;                      // es. 3R non ha la pioggia
+
+  if (isAnomWhat(archiveState.what)) {
+    const av = arcGet(archiveState.values, st);
+    const ac = arcGet(archiveState.counts, st) ?? 0;
+
+    if (av === undefined || ac < archiveState.needDays) return null;   // dati insufficienti
+
+    return av;
+  }
 
   if (isAccMode(archiveState.what)) {
     const base = arcGet(archiveState.sums, st);
@@ -2787,7 +2815,222 @@ async function loadArchiveAcc() {
 
   updateLayer();
 }
+// ================= ANOMALIE MENSILI E ANNUE (archivio) =================
+// Calcolate come in anomalie.html: anomalia = media delle temperature dei giorni con dato
+// meno la media delle normali degli STESSI giorni (normale giornaliera con finestra ±7 giorni).
+// Le normali giornaliere arrivano dal worker:
+//   /normaliMese?src=...&dal=AAAA&al=AAAA&mese=MM   -> stations[serie][id] = [anni con dato, anni totali, (max,min,media) x giorni del mese]
+//   /normaliAnno?src=...&dal=AAAA&al=AAAA           -> stations[serie][id] = [anni con dato, anni totali, (max,min,media) x 366 giorni]
+// (366 giorni: il 29/02 c'è sempre, come in LEAP_OFFSET)
+const ANOM_COVER = 0.8;                 // quota minima di giorni con anomalia per un mese
+const ANOM_YEAR_DAYS = 310;             // giorni minimi con anomalia per un anno
+const ANOM_LEAP_OFFSET = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
+const anomNormalsCache = {};
+
+function fetchAnomNormals(scope, month, per) {
+  const [y0, y1] = periodRange(per);
+  const t = romeToday();
+  const srcs = normalsSrcs();
+  const mm = String(month).padStart(2, "0");
+  const key = scope + (scope === "M" ? mm : "") + "|" + per + "|" + srcs.join(",") + "|" + t.y + "-" + t.m + "-" + t.d;
+
+  if (!anomNormalsCache[key]) {
+    const url = ARCHIVE_BASE + (scope === "M" ? "/normaliMese" : "/normaliAnno") +
+      "?src=" + encodeURIComponent(srcs.join(",")) +
+      "&dal=" + y0 + "&al=" + y1 +
+      (scope === "M" ? "&mese=" + mm : "");
+
+    anomNormalsCache[key] = arcJson(url).catch(function (e) { delete anomNormalsCache[key]; throw e; });
+  }
+
+  return anomNormalsCache[key];
+}
+
+// normali di una stazione dell'archivio (stesso id della serie temperatura), null se insufficienti
+function anomNormalFor(net, aid, data) {
+  const srcs = ARC_NETS[net].t;
+
+  for (const s of srcs) {
+    const a = data.stations && data.stations[s] && data.stations[s][aid];
+
+    if (!a) continue;
+
+    const have = a[0], total = a[1];
+
+    if (total === 0 || (total - have) > total / 2) return null;   // manca più della metà degli anni
+
+    return a;
+  }
+
+  return null;
+}
+
+async function loadArchiveAnom() {
+
+  const { month, year, what } = archiveState;
+  const token = ++archiveToken;
+
+  const scope = what[2];                                   // "M" mensile, "Y" annua
+  const kind  = what.slice(3);                             // mean | max | min
+  const nOff  = { max: 0, min: 1, mean: 2 }[kind];         // normali: max, min, media
+  const tOff  = { max: 0, mean: 1, min: 2 }[kind];         // archivio: TMAX, TMED, TMIN
+
+  const per = normalPeriod === "default" ? "1981-2010" : normalPeriod;
+  const perLabel = per === "all" ? "tutti gli anni" : per.replace("-", "–");
+
+  archiveState.values = {};
+  archiveState.stars  = {};
+  archiveState.sums   = {};
+  archiveState.todayArc = {};
+  archiveState.counts = {};
+  archiveState.includesToday = false;
+  arcNote.textContent = "Caricamento…";
+  updateLayer();
+
+  const t = romeToday();
+
+  const months = [];
+  for (let m = (scope === "M" ? month : 1); m <= (scope === "M" ? month : 12); m++) {
+    if (year > t.y || (year === t.y && m > t.m)) break;   // mesi futuri: nessun dato
+    months.push(m);
+  }
+
+  if (!months.length) {
+    arcNote.textContent = "Periodo nel futuro";
+    updateLayer();
+    return;
+  }
+
+  // giorni del periodo (il mese in corso arriva fino a oggi) e giorni minimi richiesti
+  let periodDays = 0;
+  months.forEach(function (m) {
+    periodDays += (year === t.y && m === t.m) ? t.d : new Date(year, m, 0).getDate();
+  });
+
+  archiveState.needDays = scope === "M"
+    ? Math.ceil(periodDays * ANOM_COVER)
+    : Math.ceil(periodDays * ANOM_YEAR_DAYS / 365);
+
+  const yy = String(year).slice(2);
+
+  const jobs = [];
+  regionNets().forEach(function (net) {
+    ARC_NETS[net].t.forEach(function (src) {
+      months.forEach(function (m) {
+        jobs.push({ net: net, src: src, m: m, mese: String(m).padStart(2, "0") + yy });
+      });
+    });
+  });
+
+  if (!jobs.length) {
+    arcNote.textContent = "Nessuna rete con archivio in questa regione";
+    updateLayer();
+    return;
+  }
+
+  let normals = null;
+  let res;
+
+  try {
+    [res, normals] = await Promise.all([
+      fetchArcJobs(jobs),
+      fetchAnomNormals(scope, month, per).catch(function (e) { console.warn("Normali anomalie:", e); return null; })
+    ]);
+  } catch (e) {
+    arcNote.textContent = "Archivio non raggiungibile";
+    return;
+  }
+
+  if (token !== archiveToken) return;   // nel frattempo hai cambiato scelta
+
+  if (!normals) {
+    arcNote.textContent = "Normali non disponibili (" + perLabel + ")";
+    updateLayer();
+    return;
+  }
+
+  let okJobs = 0;
+  const seen = new Set();               // stessa stazione in due serie (es. limet1 e limet2): vale la prima
+  const sumT = Object.create(null), sumN = Object.create(null);
+
+  res.forEach(function (r, i) {
+    if (!r.ok) return;
+    okJobs++;
+
+    const net = jobs[i].net;
+    const m   = jobs[i].m;
+    const dTo = (year === t.y && m === t.m) ? t.d : new Date(year, m, 0).getDate();
+
+    Object.entries(r.data.stations || {}).forEach(function ([aid, str]) {
+
+      const norm = anomNormalFor(net, aid, normals);
+      if (!norm) return;
+
+      const parts = String(str).split(",");
+
+      for (let d = 1; d <= dTo && (d * 3) <= parts.length; d++) {
+
+        const key = net + "|" + aid + "|" + m + "|" + d;
+        if (seen.has(key)) continue;
+
+        const num = function (k) {
+          const n = parseFloat((parts[(d - 1) * 3 + k] ?? "").trim());
+          return Number.isFinite(n) ? n : null;
+        };
+
+        let v = num(tOff);
+
+        // media mancante: (max + min) / 2, come in anomalie.html
+        if (v === null && kind === "mean") {
+          const a = num(0), b = num(2);
+          if (a !== null && b !== null) v = (a + b) / 2;
+        }
+
+        if (v === null) continue;
+
+        const idx = scope === "M" ? d - 1 : ANOM_LEAP_OFFSET[m - 1] + d - 1;
+        const nv = norm[2 + idx * 3 + nOff];
+
+        if (nv === null || nv === undefined || !Number.isFinite(Number(nv))) continue;
+
+        seen.add(key);
+
+        const g  = arcGroup(archiveState.values, net);
+        const gn = arcGroup(sumT, net);
+        const gs = arcGroup(sumN, net);
+        const gc = arcGroup(archiveState.counts, net);
+
+        gn[aid] = (gn[aid] ?? 0) + v;
+        gs[aid] = (gs[aid] ?? 0) + Number(nv);
+        gc[aid] = (gc[aid] ?? 0) + 1;
+        g[aid] = 0;   // segnaposto, il valore finale si calcola sotto
+      }
+    });
+  });
+
+  let n = 0;
+
+  Object.keys(archiveState.values).forEach(function (net) {
+    Object.keys(archiveState.values[net]).forEach(function (aid) {
+      const c = archiveState.counts[net][aid];
+      const a = (sumT[net][aid] - sumN[net][aid]) / c;
+
+      archiveState.values[net][aid] = Math.round(a * 10) / 10;
+
+      if (c >= archiveState.needDays) n++;
+    });
+  });
+
+  arcNote.textContent =
+    okJobs === 0 ? "Archivio non raggiungibile"
+    : n ? (n + " stazioni con dato · normale " + perLabel)
+    : "Nessun dato in archivio per questo periodo";
+
+  updateLayer();
+}
+
 async function loadArchiveDay() {
+  if (isAnomWhat(archiveState.what)) return loadArchiveAnom();
   if (isAccMode(archiveState.what)) return loadArchiveAcc();
   const { day, month, year, what } = archiveState;
 
@@ -2914,8 +3157,8 @@ arcYear.addEventListener("change",  function () { fillArcDays(); applyArchive();
 arcDay.addEventListener("change", applyArchive);
 function updateArcVisibility() {
   const w = arcWhat.value;
-  arcDay.style.display   = (w === "accY" || w === "accM") ? "none" : "";   // annuo/mensile: niente giorno
-  arcMonth.style.display = (w === "accY") ? "none" : "";                   // annuo: solo anno
+  arcDay.style.display   = (w === "accY" || w === "accM" || isAnomWhat(w)) ? "none" : "";   // annuo/mensile: niente giorno
+  arcMonth.style.display = (w === "accY" || (isAnomWhat(w) && w[2] === "Y")) ? "none" : "";   // annuo: solo anno
 }
 arcWhat.addEventListener("change", function () { updateArcVisibility(); applyArchive(); });
 updateArcVisibility();
