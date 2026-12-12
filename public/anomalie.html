@@ -188,6 +188,14 @@
 
   /* ---------- grafici ---------- */
   #chartsArea{ margin-top:18px; }
+  .section-h{
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color: var(--brass);
+    opacity:.85;
+    margin: 34px 2px 12px;
+  }
   .chart-legend{
     display:flex; gap:18px; flex-wrap:wrap;
     margin:-6px 0 10px; font-size:12px; opacity:.8;
@@ -1440,23 +1448,6 @@ function panelTable(title, headFirst, rowsHtml) {
            heads(headFirst, REPORT_HEADS) + rowsHtml + "</div></div>";
 }
 
-// serie dei grafici: massima, media (tratteggiata), minima
-function tempSeries(get) {
-    return [["max", null], ["mean", "7 4"], ["min", null]].map(function (p) {
-        return { name: TCODE[p[0]], vals: rounded(get(p[0])), colorFn: tempColorFn, fmt: fmtT, dash: p[1] || undefined };
-    });
-}
-
-function anomSeries(get) {
-    return [["max", null], ["mean", "7 4"], ["min", null]].map(function (p) {
-        return { name: ACODE[p[0]], vals: rounded(get(p[0])), colorFn: anomColorFn, fmt: fmtA, dash: p[1] || undefined };
-    });
-}
-
-const LEG_T = [{ name: "TMAX" }, { name: "TMED", cls: "dash" }, { name: "TMIN" }];
-const LEG_A = [{ name: "AMAX" }, { name: "AMED", cls: "dash" }, { name: "AMIN" }];
-
-
 /* =========================================
    NOTE IN FONDO ALLA PAGINA
 ========================================= */
@@ -1477,7 +1468,7 @@ function setClimInfo(cl) {
     }
 
     climInfo = lbl + " calcolata su " + cl.years + (cl.years === 1 ? " anno" : " anni") + " con dati. " +
-        "Anomalia = temperatura media del giorno − normale dello stesso giorno (finestra di ±" + SMOOTH + " giorni). " +
+        "Anomalia = temperatura del giorno − normale dello stesso giorno (finestra di ±" + SMOOTH + " giorni). " +
         "Dove manca la temperatura media si usa (max + min) / 2. Massime e minime hanno ciascuna la propria normale. Sotto ogni anomalia: giorni sopra e sotto media.";
 }
 
@@ -1779,6 +1770,29 @@ function rounded(arr) {
    VISTA MENSILE: elenco dei giorni, riepilogo e grafici
 ========================================= */
 
+
+// i grafici sono divisi in tre blocchi: media, massima, minima
+const CH_ORDER = ["mean", "max", "min"];
+const CH_WORD  = { mean: "media", max: "massima", min: "minima" };
+
+function chartHead(f) {
+    return '<div class="section-h">Temperatura ' + CH_WORD[f] + "</div>";
+}
+
+// temperatura con la sua normale (tratteggiata)
+function tnSeries(f, t, n) {
+    return [
+        { name: TCODE[f], vals: rounded(t), colorFn: tempColorFn, fmt: fmtT },
+        { name: "Normale", vals: rounded(n), colorFn: tempColorFn, fmt: fmtT, dash: "7 4", thin: true }
+    ];
+}
+
+function aSeries(f, a) {
+    return [{ name: ACODE[f], vals: rounded(a), colorFn: anomColorFn, fmt: fmtA }];
+}
+
+const LEG_TN = function (f) { return [{ name: TCODE[f] }, { name: "Normale", cls: "dash" }]; };
+
 function renderMonth(mo) {
 
     // ----- elenco dei giorni: TMAX TMIN TMED AMAX AMIN AMED
@@ -1836,14 +1850,23 @@ function renderMonth(mo) {
 
     const base = { n: mo.days, labels: labels, tickLabels: ticksL, minGap: 28 };
 
-    document.getElementById("chartsArea").innerHTML =
-        chartPanel("chT", "Temperature", LEG_T) +
-        chartPanel("chA", "Anomalie giornaliere", LEG_A);
+    let ch = "";
+    const mounts = [];
 
-    mountCharts([
-        { wrapId: "chT", cfg: Object.assign({}, base, { id: "MT", unitL: "°C", series: tempSeries(function (f) { return mo.t[f]; }) }) },
-        { wrapId: "chA", cfg: Object.assign({}, base, { id: "MA", unitL: "°C", zero: true, series: anomSeries(function (f) { return mo.a[f]; }) }) }
-    ]);
+    CH_ORDER.forEach(function (f) {
+        const w = CH_WORD[f];
+
+        ch += chartHead(f) +
+            chartPanel("chT" + f, "Temperatura " + w + " e normale", LEG_TN(f)) +
+            chartPanel("chA" + f, "Anomalia giornaliera · " + w, [{ name: ACODE[f] }]);
+
+        mounts.push({ wrapId: "chT" + f, cfg: Object.assign({}, base, { id: "MT" + f, unitL: "°C", series: tnSeries(f, mo.t[f], mo.n[f]) }) });
+        mounts.push({ wrapId: "chA" + f, cfg: Object.assign({}, base, { id: "MA" + f, unitL: "°C", zero: true, series: aSeries(f, mo.a[f]) }) });
+    });
+
+    document.getElementById("chartsArea").innerHTML = ch;
+
+    mountCharts(mounts);
 }
 
 async function loadMonthView(token, cl) {
@@ -1988,46 +2011,66 @@ function renderYear(mos, year) {
         return "Sett. " + w.num + " (" + pad2(w.first.d) + "/" + pad2(w.first.m) + " – " + pad2(w.last.d) + "/" + pad2(w.last.m) + ")";
     });
 
-    const mUp = mAgg.map(function (x) { return x.ags.mean && x.valid ? x.ags.mean.up : null; });
-    const mDn = mAgg.map(function (x) { return x.ags.mean && x.valid ? x.ags.mean.dn : null; });
+    let ch = "";
+    const mounts = [];
 
-    document.getElementById("chartsArea").innerHTML =
-        chartPanel("chT", "Temperature · giorno per giorno", LEG_T) +
-        chartPanel("chA", "Anomalie giornaliere", LEG_A) +
-        chartPanel("chW", "Anomalie settimanali", LEG_A) +
-        chartPanel("chM", "Anomalie mensili", LEG_A) +
-        chartPanel("chU", "Giorni sopra e sotto media per mese (TMED)", [{ name: "Sopra media" }, { name: "Sotto media", cls: "dash" }]);
+    CH_ORDER.forEach(function (f) {
 
-    mountCharts([
-        { wrapId: "chT", cfg: Object.assign({}, daily, { id: "YT", unitL: "°C", series: tempSeries(function (f) { return ad[f].map(function (o) { return o.t; }); }) }) },
-        { wrapId: "chA", cfg: Object.assign({}, daily, { id: "YA", unitL: "°C", zero: true, series: anomSeries(function (f) { return ad[f].map(function (o) { return o.a; }); }) }) },
-        {
-            wrapId: "chW",
+        const w = CH_WORD[f];
+
+        const mUp = mAgg.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].up : null; });
+        const mDn = mAgg.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].dn : null; });
+
+        ch += chartHead(f) +
+            chartPanel("chT" + f, "Temperatura " + w + " e normale · giorno per giorno", LEG_TN(f)) +
+            chartPanel("chA" + f, "Anomalia giornaliera · " + w, [{ name: ACODE[f] }]) +
+            chartPanel("chW" + f, "Anomalia settimanale · " + w, [{ name: ACODE[f] }]) +
+            chartPanel("chM" + f, "Anomalia mensile · " + w, [{ name: ACODE[f] }]) +
+            chartPanel("chU" + f, "Giorni sopra e sotto media per mese · " + w, [{ name: "Sopra media" }, { name: "Sotto media", cls: "dash" }]);
+
+        mounts.push({
+            wrapId: "chT" + f,
+            cfg: Object.assign({}, daily, { id: "YT" + f, unitL: "°C", series: tnSeries(f, ad[f].map(function (o) { return o.t; }), ad[f].map(function (o) { return o.n; })) })
+        });
+
+        mounts.push({
+            wrapId: "chA" + f,
+            cfg: Object.assign({}, daily, { id: "YA" + f, unitL: "°C", zero: true, series: aSeries(f, ad[f].map(function (o) { return o.a; })) })
+        });
+
+        mounts.push({
+            wrapId: "chW" + f,
             cfg: {
-                id: "YW", n: weeks.length, labels: wLabels, tickLabels: weeks.map(function (w) { return String(w.num); }), minGap: 30,
+                id: "YW" + f, n: weeks.length, labels: wLabels, tickLabels: weeks.map(function (x) { return String(x.num); }), minGap: 30,
                 unitL: "°C", zero: true,
-                series: anomSeries(function (f) { return weeks.map(function (w) { return w.ags[f] && w.valid ? w.ags[f].a : null; }); })
+                series: aSeries(f, weeks.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].a : null; }))
             }
-        },
-        {
-            wrapId: "chM",
+        });
+
+        mounts.push({
+            wrapId: "chM" + f,
             cfg: {
-                id: "YM", n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
+                id: "YM" + f, n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
                 unitL: "°C", zero: true,
-                series: anomSeries(function (f) { return mAgg.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].a : null; }); })
+                series: aSeries(f, mAgg.map(function (x) { return x.ags[f] && x.valid ? x.ags[f].a : null; }))
             }
-        },
-        {
-            wrapId: "chU",
+        });
+
+        mounts.push({
+            wrapId: "chU" + f,
             cfg: {
-                id: "YU", n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
+                id: "YU" + f, n: 12, labels: MONTHS, tickLabels: SHORT, minGap: 30,
                 unitL: "giorni", minZero: true, series: [
                     { name: "Sopra media", vals: mUp, colorFn: upColorFn, fmt: gg },
                     { name: "Sotto media", vals: mDn, colorFn: dnColorFn, fmt: gg, dash: "7 4" }
                 ]
             }
-        }
-    ]);
+        });
+    });
+
+    document.getElementById("chartsArea").innerHTML = ch;
+
+    mountCharts(mounts);
 
     return { excluded: mAgg.filter(function (x) { return x.cnt > 0 && !x.valid; }).length };
 }
@@ -2178,7 +2221,9 @@ async function loadTotal(token, cl) {
     const yFirst = vy[0], yLast = vy[vy.length - 1];
 
     const yLabels = [];
-    const Y = { t: { max: [], min: [], mean: [] }, a: { max: [], min: [], mean: [] }, up: [], dn: [] };
+    const Y = { t: {}, a: {}, up: {}, dn: {} };
+
+    FIELDS.forEach(function (f) { Y.t[f] = []; Y.a[f] = []; Y.up[f] = []; Y.dn[f] = []; });
 
     for (let y = yFirst; y <= yLast; y++) {
 
@@ -2187,12 +2232,13 @@ async function loadTotal(token, cl) {
         const ags = valid[y] ? aggAll(per[y].lists) : null;
 
         FIELDS.forEach(function (f) {
-            Y.t[f].push(ags && ags[f] ? ags[f].t : null);
-            Y.a[f].push(ags && ags[f] ? ags[f].a : null);
-        });
+            const ag = ags ? ags[f] : null;
 
-        Y.up.push(ags && ags.mean ? ags.mean.up : null);
-        Y.dn.push(ags && ags.mean ? ags.mean.dn : null);
+            Y.t[f].push(ag ? ag.t : null);
+            Y.a[f].push(ag ? ag.a : null);
+            Y.up[f].push(ag ? ag.up : null);
+            Y.dn[f].push(ag ? ag.dn : null);
+        });
     }
 
     const meanOf = function (arr) {
@@ -2207,34 +2253,58 @@ async function loadTotal(token, cl) {
 
     const base = { n: yLabels.length, labels: yLabels, tickLabels: yLabels, minGap: 44 };
 
-    document.getElementById("chartsArea").innerHTML =
-        chartPanel("chT", "Temperature · anno per anno · " + what, LEG_T) +
-        chartPanel("chA", "Anomalie · anno per anno · " + what, LEG_A) +
-        chartPanel("chU", "Giorni sopra media (TMED) · anno per anno · " + what, [{ name: "Giorni sopra media" }, { name: "Media del periodo", cls: "dash" }]) +
-        chartPanel("chD", "Giorni sotto media (TMED) · anno per anno · " + what, [{ name: "Giorni sotto media" }, { name: "Media del periodo", cls: "dash" }]);
+    let ch = "";
+    const mounts = [];
 
-    mountCharts([
-        { wrapId: "chT", cfg: Object.assign({}, base, { id: "TT", unitL: "°C", series: tempSeries(function (f) { return Y.t[f]; }) }) },
-        { wrapId: "chA", cfg: Object.assign({}, base, { id: "TA", unitL: "°C", zero: true, series: anomSeries(function (f) { return Y.a[f]; }) }) },
-        {
-            wrapId: "chU",
+    CH_ORDER.forEach(function (f) {
+
+        const w = CH_WORD[f];
+
+        ch += chartHead(f) +
+            chartPanel("chT" + f, "Temperatura " + w + " · anno per anno · " + what, [{ name: TCODE[f] }, { name: "Media di tutti gli anni", cls: "dash" }]) +
+            chartPanel("chA" + f, "Anomalia " + w + " · anno per anno · " + what, [{ name: ACODE[f] }]) +
+            chartPanel("chU" + f, "Giorni sopra media (" + w + ") · anno per anno · " + what, [{ name: "Giorni sopra media" }, { name: "Media del periodo", cls: "dash" }]) +
+            chartPanel("chD" + f, "Giorni sotto media (" + w + ") · anno per anno · " + what, [{ name: "Giorni sotto media" }, { name: "Media del periodo", cls: "dash" }]);
+
+        mounts.push({
+            wrapId: "chT" + f,
             cfg: Object.assign({}, base, {
-                id: "TU", unitL: "giorni", minZero: true, series: [
-                    { name: "Giorni sopra media", vals: Y.up,                    colorFn: upColorFn, fmt: gg },
-                    { name: "Media del periodo",   vals: constLine(meanOf(Y.up)), colorFn: upColorFn, fmt: gg, dash: "7 4", thin: true }
+                id: "TT" + f, unitL: "°C", series: [
+                    { name: TCODE[f],                 vals: rounded(Y.t[f]),                                 colorFn: tempColorFn, fmt: fmtT },
+                    { name: "Media di tutti gli anni", vals: constLine(totAgs[f] ? totAgs[f].t : null),      colorFn: tempColorFn, fmt: fmtT, dash: "7 4", thin: true }
                 ]
             })
-        },
-        {
-            wrapId: "chD",
+        });
+
+        mounts.push({
+            wrapId: "chA" + f,
+            cfg: Object.assign({}, base, { id: "TA" + f, unitL: "°C", zero: true, series: aSeries(f, Y.a[f]) })
+        });
+
+        mounts.push({
+            wrapId: "chU" + f,
             cfg: Object.assign({}, base, {
-                id: "TD", unitL: "giorni", minZero: true, series: [
-                    { name: "Giorni sotto media", vals: Y.dn,                    colorFn: dnColorFn, fmt: gg },
-                    { name: "Media del periodo",   vals: constLine(meanOf(Y.dn)), colorFn: dnColorFn, fmt: gg, dash: "7 4", thin: true }
+                id: "TU" + f, unitL: "giorni", minZero: true, series: [
+                    { name: "Giorni sopra media", vals: Y.up[f],                    colorFn: upColorFn, fmt: gg },
+                    { name: "Media del periodo",   vals: constLine(meanOf(Y.up[f])), colorFn: upColorFn, fmt: gg, dash: "7 4", thin: true }
                 ]
             })
-        }
-    ]);
+        });
+
+        mounts.push({
+            wrapId: "chD" + f,
+            cfg: Object.assign({}, base, {
+                id: "TD" + f, unitL: "giorni", minZero: true, series: [
+                    { name: "Giorni sotto media", vals: Y.dn[f],                    colorFn: dnColorFn, fmt: gg },
+                    { name: "Media del periodo",   vals: constLine(meanOf(Y.dn[f])), colorFn: dnColorFn, fmt: gg, dash: "7 4", thin: true }
+                ]
+            })
+        });
+    });
+
+    document.getElementById("chartsArea").innerHTML = ch;
+
+    mountCharts(mounts);
 
     setNote(years.some(function (y) { return !valid[y]; })
         ? "Righe grigie: dati insufficienti (" + (isAnno ? "anno sotto i " + MIN_YEAR_DAYS + " giorni" : "mese sotto il " + Math.round(COVER * 100) + "% dei giorni") + "), non incluse nel totale."
