@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Tabella Genova - ultime 26 ore</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;font-family:Inter,Arial,sans-serif;background:#dfe6ea;color:#111;}
+  body{display:flex;flex-direction:column;}
+  header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;}
+  select,button{font:600 14px Inter,Arial,sans-serif;border:none;border-radius:10px;padding:8px 12px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.25);cursor:pointer;}
+  #stato{font-size:12px;opacity:.7;}
+  #scorri{flex:1;overflow:auto;background:#fff;}
+  table{border-collapse:separate;border-spacing:0;font-size:13px;text-align:center;}
+  th,td{border-right:1px solid #fff;border-bottom:1px solid #fff;padding:5px 4px;min-width:66px;white-space:nowrap;}
+  thead th{position:sticky;top:0;z-index:2;background:#263238;color:#fff;white-space:normal;width:76px;vertical-align:bottom;font-size:11px;}
+  thead th small{display:block;font-weight:400;opacity:.65;font-size:9px;}
+  tbody th,tfoot th{position:sticky;left:0;z-index:1;background:#eceff1;text-align:right;padding-right:8px;}
+  thead th:first-child{left:0;z-index:3;}
+  td.vuoto{background:#f4f4f4;color:#bbb;}
+  td.col{color:#fff;}
+  tfoot td,tfoot th{position:sticky;bottom:0;font-weight:700;background:#eceff1;}
+  tfoot th{z-index:2;}
+</style>
+</head>
+<body>
+<header>
+  <select id="variabile">
+    <option value="temp">Temperatura (°C)</option>
+    <option value="hum">Umidità (%)</option>
+    <option value="rain">Pioggia in 5 min (mm)</option>
+    <option value="wind">Vento medio (km/h)</option>
+    <option value="gust">Raffica (km/h)</option>
+  </select>
+  <button id="aggiorna">🔄 Aggiorna</button>
+  <span id="stato"></span>
+</header>
+<div id="scorri"><table id="tabella"></table></div>
+
+<script>
+const ORE = 26;
+const PASSO = 300000, RIGHE = ORE * 12;      // una riga ogni 5 minuti
+const WORKER = "https://api-stazioni-meteo.eggittof.workers.dev/";
+const apiKey = "f6d2efe5720d47ea92efe5720df7eaa8";
+
+// [chiave, rete, nome] - stesse stazioni della mappa piatta
+const W = "Wunderground", O = "OMIRL", C = "Comune di Genova", L = "LIMET", I = "IGNORETE", A = "ACRONET";
+const stazioni = [
+  ["IGENOA2897",W,"Genova S.Martino"],["IGENOA3170",W,"Genova Via Posalunga"],["IGENOA3191",W,"Genova Canneto di Apparizione"],
+  ["IGENOA3080",W,"Genova Boccadasse"],["IGENOA3135",W,"Genova S. Desiderio"],["IGENOA2728",W,"Genova Via Amarena"],
+  ["IGENOA3082",W,"Geirato"],["IGENOA3184",W,"Genova Doria"],["IGENOA2933",W,"Genova Serino"],["IGENOA3138",W,"Genova Pino"],
+  ["IGENOA3021",W,"Genova Begato"],["IGENOA2865",W,"Genova Granarolo"],["IBOGLI8",W,"Bogliasco Poggio"],["IDAVAG2",W,"Davagna"],
+  ["ITORRI4",W,"Laccio"],["ISORI13",W,"Sori La Contra"],["IRECCO16",W,"Recco"],["IAVEGN5",W,"Avegno"],["ILIGURIA183",W,"Genova Sestri - Cataldi"],
+  ["S. Martino",C],["PREMA",O,"Premanico"],["CRETO",O,"Creto"],["CFUNZ",O,"Genova Centro Funzionale"],["RIGHI",O,"Genova Righi"],
+  ["GEQUE",O,"Genova Quezzi"],["STILA",O,"Sant'Ilario"],["FFRES",O,"Fontana Fresca"],["CRORE",O,"Crocetta d'Orero"],
+  ["VIGAN",O,"Viganego"],["DAVAG",O,"Davagna"],["CAMOG",O,"Camogli"],["MGAZZ",O,"Monte Gazzo"],
+  ["Bavari",C],["Quarto",C],["Nervi",C],["Prato",C],["Begato CIGE",C],["Sampierdarena",C],["Pino Sottano",C],["Borzoli",C],["S. Cosimo di Struppa",C],
+  ["Genova S.Eusebio",L],["Genova Corso De Stefanis",L],["Genova Quezzi",L],["Genova Oregina",L],["Genova WTC",L],["Genova Erzelli",L],
+  ["Genova Borzoli",L],["Sant'Olcese",L],["Sant'Alberto",L],["Genova Nervi",L],
+  ["Genova Sant'Eusebio",I],["Genova Quinto al Mare",I],["Genova - Ponte Parodi",I],["Genova Staglieno",I],["Bogliasco - Loc Pianello",I],
+  ["Genova Centro",I],["Sant'Olcese - Loc Torrazza",I],["Avegno - Scuola Primaria",I],["Sant'Olcese - Loc. Vicomorasso",I],
+  ["Pieve Ligure",I],["Sori",I],["Genova Pegli - Loc. Chiesino",I],
+  ["Via delle Baracche",A],["Porto Antico Genova",A],["Elisuperficie Recco",A],["Monte Contessa Sestri Ponente",A]
+].map(([id, rete, nome]) => ({ id, rete, nome: nome ?? id, dati: {} }));   // dati[indice5min] = {temp, hum, rain, wind, gust, tot}
+
+const $ = i => document.getElementById(i);
+const norm = s => String(s ?? "").trim().toLowerCase();
+const num = v => (v === null || v === undefined || v === "" || isNaN(Number(v))) ? null : Number(v);
+const slot = ms => Math.floor(ms / PASSO);
+let errori = [];
+
+async function json(url) {
+  const r = await fetch(url);
+  if (r.status === 204) return null;
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+// ---------- Wunderground: storico ogni 5 minuti ----------
+const giornoRoma = ms => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Rome" }).format(ms).replace(/-/g, "");
+const passati = {};   // i giorni finiti si scaricano una volta sola
+async function giornoWunder(id, data) {
+  const k = id + data;
+  if (passati[k]) return passati[k];
+  const url = "https://api.weather.com/v2/pws/history/all?stationId=" + id +
+    "&format=json&units=m&numericPrecision=decimal&date=" + data + "&apiKey=" + apiKey;
+  let d;
+  try { d = await json(url); }
+  catch (e) {
+    if (e.message !== "HTTP 429") throw e;           // troppe richieste: aspetto e riprovo
+    await new Promise(r => setTimeout(r, 30000));
+    d = await json(url);
+  }
+  const obs = d?.observations || [];
+  if (data < giornoRoma(Date.now() - 3600000)) passati[k] = obs;
+  return obs;
+}
+async function storicoWunder(st) {
+  const ora = Date.now(), date = new Set();
+  for (let t = ora - ORE * 3600000; t < ora; t += 3600000) date.add(giornoRoma(t));
+  date.add(giornoRoma(ora));
+  const tutte = [];
+  for (const g of date) tutte.push(...await giornoWunder(st.id, g));
+  tutte.sort((a, b) => a.epoch - b.epoch);
+  let prima = null;
+  tutte.forEach(o => {
+    const m = o.metric ?? {};
+    const h = slot(o.epoch * 1000), tot = num(m.precipTotal), giorno = String(o.obsTimeLocal).slice(0, 10);
+    // pioggia nei 5 minuti = differenza di accumulo (l'accumulo riparte a mezzanotte)
+    let rain = null;
+    if (tot !== null && prima) rain = prima.giorno === giorno ? Math.max(0, tot - prima.tot) : tot;
+    if (tot !== null) prima = { giorno, tot };
+    const vecchio = st.dati[h];
+    if (vecchio && vecchio.epoch === o.epoch) return;
+    if (vecchio?.rain != null && rain !== null && vecchio.epoch < o.epoch) rain += vecchio.rain;
+    st.dati[h] = { epoch: o.epoch, temp: num(m.tempAvg), hum: num(o.humidityAvg), rain,
+                   wind: num(m.windspeedAvg), gust: num(m.windgustHigh) };
+  });
+}
+
+// ---------- Altre reti: dato attuale, accumulato nel browser ----------
+const MEMORIA = "tabellaGE1";
+try {
+  const salvati = JSON.parse(localStorage.getItem(MEMORIA)) || {};
+  stazioni.forEach(s => { if (s.rete !== W) s.dati = salvati[s.rete + "|" + s.id] || {}; });
+} catch (e) {}
+function salva() {
+  const primo = slot(Date.now()) - RIGHE, out = {};
+  stazioni.filter(s => s.rete !== W).forEach(s => {
+    Object.keys(s.dati).forEach(k => { if (k < primo) delete s.dati[k]; });
+    out[s.rete + "|" + s.id] = s.dati;
+  });
+  try { localStorage.setItem(MEMORIA, JSON.stringify(out)); } catch (e) {}
+}
+function attuale(rete, chiavi, v) {
+  const st = stazioni.find(s => s.rete === rete && chiavi.some(k => norm(k) === norm(s.id)));
+  if (!st) return;
+  st.alias = chiavi.filter(k => k != null && k !== "");
+  const h = slot(Date.now());
+  if (st.dati[h]?.temp != null && num(v.temp) === null) return;
+  // pioggia nei 5 minuti: differenza del totale giornaliero, solo se ho la lettura precedente
+  const tot = num(v.tot), prima = st.dati[h - 1]?.tot;
+  const rain = tot !== null && prima != null ? Math.max(0, tot - prima) : null;
+  st.dati[h] = { temp: num(v.temp), hum: num(v.hum), rain, wind: num(v.wind), gust: num(v.gust), tot };
+}
+async function rete(file, nomeRete, chiavi, campi) {
+  const d = await json(WORKER + file);
+  (d?.stations || []).forEach(s => attuale(nomeRete, chiavi(s), campi(s)));
+}
+const breve = s => ({ temp: s.T, hum: s.H, wind: s.V, gust: s.VR, tot: s.R });
+const altre = () => [
+  rete("omirl.json", O, s => [s.id], s => ({ temp: s.temp, hum: s.hum, wind: s.wind, gust: s.windGust, tot: s.rainDaily })),
+  rete("comuneGenova.json", C, s => [s.id], s => ({ temp: s.T, hum: s.H, wind: s.W, gust: s.WH, tot: s.R })),
+  rete("limet.json", L, s => [s.N, s.id, s.name], breve),
+  rete("limet2.json", L, s => [s.N, s.id, s.name], breve),
+  rete("ignorete.json", I, s => [s.id, s.name], breve),
+  rete("gepo.json", A, s => [s.name, s.id], breve)
+];
+
+// ---------- Archivio (/export), come in playback.js ----------
+const EXPORT = "https://archivio-eventi.eggittof.workers.dev/export?src=";
+const SERIE = { [O]:["omirl"], [L]:["limet1","limet2"], [I]:["ignorete"], [A]:["gepo"], [C]:["comuneGenova"] };
+const VALIDO = 20 * 60000;   // oltre 20 min dall'ultima riga = nessun dato
+const nk = s => String(s ?? "").trim().toLowerCase().replace(/[’`]/g, "'").replace(/\s*-\s*limet$/, "");
+const parseVal = s => { const n = parseFloat(String(s ?? "").trim()); return Number.isFinite(n) ? n : null; };
+
+async function serie(chiave) {
+  const j = await json(EXPORT + encodeURIComponent(chiave));
+  const righe = (j?.rows || []).map(r => [Date.parse(r?.[0]), r?.[1]]).filter(r => isFinite(r[0]))
+    .sort((a, b) => a[0] - b[0]);
+  const idx = new Map();
+  (j?.stations || []).forEach((n, i) => { if (!idx.has(nk(n))) idx.set(nk(n), i); });
+  return { righe, idx };
+}
+
+// per ogni riga della tabella (più una prima, per la pioggia): ultimo valore entro 20 minuti
+function campiona(d, st) {
+  let col;
+  for (const k of [st.id, ...(st.alias ?? []), st.nome]) { col = d.idx.get(nk(k)); if (col !== undefined) break; }
+  if (col === undefined) return null;
+  const adesso = slot(Date.now()), out = [];
+  let i = 0, ultimo = null;
+  for (let h = adesso - RIGHE; h <= adesso; h++) {
+    const fine = (h + 1) * PASSO - 1;
+    for (; i < d.righe.length && d.righe[i][0] <= fine; i++) {
+      const v = parseVal(String(d.righe[i][1] ?? "").split(",")[col]);
+      if (v !== null) ultimo = { t: d.righe[i][0], v };
+    }
+    if (ultimo && fine - ultimo.t <= VALIDO) out.push({ h, v: ultimo.v, t: ultimo.t });
+  }
+  return out;
+}
+
+async function caricaArchivio() {
+  const lavori = Object.entries(SERIE).flatMap(([nomeRete, srcs]) =>
+    srcs.flatMap(src => [["temp","_T"], ["hum","_H"], ["rain",""]].map(([campo, suf]) => ({ nomeRete, campo, chiave: src + suf }))));
+  const nuovi = new Map();                          // stazione -> {temp, hum, rain}
+  await Promise.all(lavori.map(async ({ nomeRete, campo, chiave }) => {
+    let d;
+    try { d = await serie(chiave); } catch (e) { errori.push("archivio " + chiave); return; }
+    stazioni.filter(s => s.rete === nomeRete).forEach(st => {
+      const punti = campiona(d, st);
+      if (!punti?.length) return;
+      const arc = nuovi.get(st) ?? {};
+      nuovi.set(st, arc);
+      const out = arc[campo] ?? (arc[campo] = {});
+      if (campo !== "rain") { punti.forEach(p => out[p.h] ??= p.v); return; }
+      // l'archivio dà l'accumulo del giorno: la pioggia dei 5 minuti è la differenza
+      let prima = null;
+      punti.forEach(p => {
+        const g = giornoRoma(p.t);
+        if (prima) out[p.h] ??= prima.g === g ? +Math.max(0, p.v - prima.v).toFixed(2) : p.v;
+        prima = { g, v: p.v };
+      });
+    });
+  }));
+  stazioni.forEach(st => { if (st.rete !== W) st.arc = nuovi.get(st) ?? st.arc; });
+}
+
+// archivio se c'è, altrimenti le letture salvate (vento e raffica: solo queste)
+function valore(s, h, tipo) {
+  const a = s.arc?.[tipo];
+  if (tipo === "rain" && a) return a[h];            // non mescolo le due fonti di pioggia
+  return a?.[h] ?? s.dati[h]?.[tipo];
+}
+
+// ---------- Colori (identici alla mappa) ----------
+function scala(v, soglie, ultimo) { for (const [s, c] of soglie) if (v < s) return c; return ultimo; }
+function coloreTemp(v) {
+  if (v === 0) return "#539eb0";
+  return scala(v, [[-15,"#f54dff"],[-10,"#c65bff"],[-5,"#775ae9"],[0,"#1f7eb9"],[5,"#4ca79d"],[11,"#378537"],
+    [15,"#6fbf32"],[20,"#dec800"],[20,"#f5be40"],[22,"#fa9d40"],[24,"#f0752f"],[26,"#d4582f"],
+    [28,"#d14f4f"],[30,"#b05151"],[32,"#994848"],[34,"#743e3e"],[36,"#b874ac"],[38,"#ea7bea"],[40,"#725872"],
+    [42,"#747474"],[44,"#5a433e"],[46,"#785c55"]], "#9b8987");
+}
+function coloreUmidita(v) {
+  return scala(v, [[20,"#b44141"],[30,"#ff6262"],[40,"#ff9d56"],[50,"#f1d800"],[60,"#65d050"],
+    [70,"#6ca561"],[80,"#4dc8ff"],[90,"#4da9ff"]], "#4d54ff");
+}
+function colorePioggia(v) {
+  if (v === 0) return "#808080";
+  return scala(v, [[2,"#f9ae6c"],[5,"#f9966c"],[10,"#6ca561"],[20,"#65d050"],[30,"#4dc8ff"],[40,"#3394ee"],
+    [50,"#0d78dc"],[75,"#0d54dc"],[100,"#0d30dc"],[150,"#0720a0"],[200,"#5a01ba"],[250,"#8501ba"],
+    [300,"#b301ba"],[400,"#8f1c7a"],[500,"#5e2052"],[600,"#31182c"],[700,"#21171f"],[800,"#000000"]], "#2c278e");
+}
+// nella mappa vento e raffica usano la scala della pioggia
+const colore = (tipo, v) => tipo === "temp" ? coloreTemp(v) : tipo === "hum" ? coloreUmidita(v) : colorePioggia(v);
+
+// ---------- Tabella ----------
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+function disegna() {
+  const tipo = $("variabile").value;
+  const adesso = slot(Date.now());
+  const box = $("scorri"), inFondo = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const fmt = new Intl.DateTimeFormat("it-IT", { timeZone:"Europe/Rome", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+  let html = "<thead><tr><th>Ora</th>" +
+    stazioni.map(s => `<th title="${esc(s.id)}">${esc(s.nome)}<small>${esc(s.rete)}</small></th>`).join("") + "</tr></thead><tbody>";
+  for (let h = adesso - RIGHE + 1; h <= adesso; h++) {      // dal più vecchio al più recente
+    html += `<tr><th>${fmt.format(h * PASSO)}</th>` + stazioni.map(s => {
+      const v = valore(s, h, tipo);
+      if (v === null || v === undefined) return '<td class="vuoto">—</td>';
+      return `<td class="col" style="background:${colore(tipo, v)}">${tipo === "hum" ? Math.round(v) : v.toFixed(1)}</td>`;
+    }).join("") + "</tr>";
+  }
+  html += "</tbody>";
+  if (tipo === "rain") {
+    html += "<tfoot><tr><th>Totale 26h</th>" + stazioni.map(s => {
+      const v = Array.from({ length: RIGHE }, (_, i) => valore(s, adesso - i, "rain")).filter(x => x != null);
+      return `<td>${v.length ? v.reduce((a, b) => a + b, 0).toFixed(1) : "—"}</td>`;
+    }).join("") + "</tr></tfoot>";
+  }
+  $("tabella").innerHTML = html;
+  if (inFondo) box.scrollTop = box.scrollHeight;       // resto sui dati più recenti
+}
+
+let occupato = false;
+let inAttesa = null;
+const ridisegna = () => { inAttesa ??= setTimeout(() => { inAttesa = null; disegna(); }, 700); };
+async function carica() {
+  if (occupato) return;
+  occupato = true;
+  $("stato").textContent = "Caricamento…";
+  errori = [];
+  const coda = stazioni.filter(s => s.rete === W);
+  const lavoratori = Array.from({ length: 4 }, async () => {
+    while (coda.length) {
+      const st = coda.shift();
+      try { await storicoWunder(st); } catch (e) { errori.push(st.id); }
+      ridisegna();
+    }
+  });
+  const resto = altre().map(p => p.then(ridisegna).catch(() => errori.push("una rete live")));
+  await Promise.all([...lavoratori, Promise.all(resto).then(caricaArchivio).then(ridisegna)]);
+  salva();
+  disegna();
+  $("stato").textContent = "Aggiornato " + new Date().toLocaleTimeString("it-IT") +
+    (errori.length ? " · non caricati: " + errori.join(", ") : "");
+  occupato = false;
+}
+
+$("variabile").onchange = disegna;
+$("aggiorna").onclick = carica;
+disegna();
+carica();
+setInterval(carica, PASSO);
+</script>
+</body>
+</html>
