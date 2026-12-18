@@ -23,7 +23,15 @@ const server = http.createServer((req, res) => {
     );
   }
 
-  // Tutto il resto viene cercato in public
+  // Gli asset referenziati dalle pagine in /public mantengono quel prefisso
+  else if (urlPath.startsWith("/public/")) {
+    filePath = path.join(
+      __dirname,
+      urlPath
+    );
+  }
+
+  // Gli asset richiesti dalla root vengono cercati in public
   else {
     filePath = path.join(
       __dirname,

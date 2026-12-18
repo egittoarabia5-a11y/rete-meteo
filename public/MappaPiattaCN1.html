@@ -140,92 +140,41 @@
 // "rete" serve solo se lo stesso nome esiste in più reti. "nome" è facoltativo.
 // =====================================================================
 const stazioni = {
-  "IGENOA2897": { x: 1072, y: 645, rete: "Wunderground", nome: "Genova S.Martino" },
-  "IGENOA3170": { x: 1098, y: 669, rete: "Wunderground", nome: "Genova Via Posalunga" },
-  "IGENOA3191": { x: 1153, y: 652, rete: "Wunderground", nome: "Genova Canneto di Apparizione" },
-  "IGENOA3080": { x: 1060, y: 726, rete: "Wunderground", nome: "Genova Boccadasse" },
-  "IGENOA3135": { x: 1179, y: 590, rete: "Wunderground", nome: "Genova S. Desiderio" },
-  "IGENOA2728": { x: 1023, y: 633, rete: "Wunderground", nome: "Genova Via Amarena" },
-  "IGENOA3082": { x: 1089, y: 403, rete: "Wunderground", nome: "Geirato" },
-  "IGENOA3184": { x: 1120, y: 457, rete: "Wunderground", nome: "Genova Doria" },
-  "IGENOA2933": { x: 1143, y: 491, rete: "Wunderground", nome: "Genova Serino" },
-  "IGENOA3138": { x: 1024, y: 391, rete: "Wunderground", nome: "Genova Pino" },
-  "IGENOA3021": { x: 925, y: 471, rete: "Wunderground", nome: "Genova Begato" },
-  "IGENOA2865": { x: 848, y: 556, rete: "Wunderground", nome: "Genova Granarolo" },
-  "IGENOA2881": { x: 805, y: 394, rete: "Wunderground", nome: "Genova Bolzaneto" },
-  "IBOGLI8": { x: 1405, y: 750, rete: "Wunderground", nome: "Bogliasco Poggio" },
-  "IDAVAG2": { x: 1333, y: 481, rete: "Wunderground", nome: "Davagna" },
-  "ITORRI4": { x: 1559, y: 299, rete: "Wunderground", nome: "Laccio" },
-  "ISORI13": { x: 1545, y: 840, rete: "Wunderground", nome: "Sori La Contra" },
-  "IRECCO16": { x: 1606, y: 851, rete: "Wunderground", nome: "Recco" },
-  "IAVEGN5": { x: 1631, y: 609, rete: "Wunderground", nome: "Avegno" },
-  "IGENOA2959": { x: 835, y: 269, rete: "Wunderground", nome: "Genova Pontedecimo" },
-  "ISERRA22": { x: 905, y: 69, rete: "Wunderground", nome: "Mignanego" },
-  "ILIGURIA183": { x: 653, y: 552, rete: "Wunderground", nome: "Genova Sestri - Cataldi" },
-  "S. Martino": { x: 1052, y: 672, rete: "Comune di Genova", nome: "S. Martino" },
-  "PREMA": { x: 1167, y: 623, rete: "OMIRL", nome: "Premanico" },
-  "MIGNA": { x: 958, y: 64, rete: "OMIRL", nome: "Mignanego" },
-  "VBGOR": { x: 1211, y: 66, rete: "OMIRL", nome: "Gorra" },
-  "CRETO": { x: 1168, y: 363, rete: "OMIRL", nome: "Creto" },
-  "CFUNZ": { x: 970, y: 697, rete: "OMIRL", nome: "Genova Centro Funzionale" },
-  "RIGHI": { x: 927, y: 556, rete: "OMIRL", nome: "Genova Righi" },
-  "GEQUE": { x: 1047, y: 573, rete: "OMIRL", nome: "Genova Quezzi" },
-  "STILA": { x: 1311, y: 752, rete: "OMIRL", nome: "Sant'Ilario" },
-  "FFRES": { x: 1440, y: 675, rete: "OMIRL", nome: "Fontana Fresca" },
-  "CRORE": { x: 1102, y: 155, rete: "OMIRL", nome: "Crocetta d'Orero" },
-  "GEPTX": { x: 819, y: 309, rete: "OMIRL", nome: "Genova Pontedecimo" },
-  "VIGAN": { x: 1349, y: 561, rete: "OMIRL", nome: "Viganego" },
-  "DAVAG": { x: 1436, y: 386, rete: "OMIRL", nome: "Davagna" },
-  "CAMOG": { x: 1653, y: 927, rete: "OMIRL", nome: "Camogli" },
-  "GEBOL": { x: 816, y: 431, rete: "OMIRL", nome: "Genova Bolzaneto" },
-  "FALLA": { x: 1468, y: 153, rete: "OMIRL", nome: "Fallarosa" },
-  "MGAZZ": { x: 640, y: 504, rete: "OMIRL", nome: "Monte Gazzo" },
-  "VREGI": { x: 976, y: 146, rete: "OMIRL", nome: "Valleregia" },
-  "Bavari": { x: 1202, y: 543, rete: "Comune di Genova", nome: "Bavari" },
-  "Quarto": { x: 1123, y: 711, rete: "Comune di Genova", nome: "Quarto" },
-  "Nervi": { x: 1266, y: 756, rete: "Comune di Genova", nome: "Nervi" },
-  "Prato": { x: 1187, y: 469, rete: "Comune di Genova", nome: "Prato" },
-  "Murta": { x: 773, y: 409, rete: "Comune di Genova", nome: "Murta" },
-  "Begato CIGE": { x: 834, y: 474, rete: "Comune di Genova", nome: "Begato CIGE" },
-  "Sampierdarena": { x: 777, y: 621, rete: "Comune di Genova", nome: "Sampierdarena" },
-  "Pino Sottano": { x: 1050, y: 431, rete: "Comune di Genova", nome: "Pino Sottano" },
-  "Scarpino": { x: 685, y: 369, rete: "Comune di Genova", nome: "Scarpino" },
-  "Cesino": { x: 829, y: 206, rete: "Comune di Genova", nome: "Cesino" },
-  "Borzoli": { x: 741, y: 521, rete: "Comune di Genova", nome: "Borzoli" },
-  "S. Cosimo di Struppa": { x: 1221, y: 443, rete: "Comune di Genova", nome: "S. Cosimo di Struppa" },
-  "Genova S.Eusebio": { x: 1081, y: 518, rete: "LIMET", nome: "Genova S.Eusebio" },
-  "Genova Corso De Stefanis": { x: 973, y: 596, rete: "LIMET", nome: "Genova Corso De Stefanis" },
-  "Genova Quezzi": { x: 1076, y: 602, rete: "LIMET", nome: "Genova Quezzi" },
-  "Genova Oregina": { x: 904, y: 594, rete: "LIMET", nome: "Genova Oregina" },
-  "Genova WTC": { x: 828, y: 648, rete: "LIMET", nome: "Genova WTC" },
-  "Genova Erzelli": { x: 706, y: 609, rete: "LIMET", nome: "Genova Erzelli" },
-  "Genova Borzoli": { x: 681, y: 566, rete: "LIMET", nome: "Genova Borzoli" },
-  "Sant'Olcese": { x: 1033, y: 318, rete: "LIMET", nome: "Sant'Olcese" },
-  "Sant'Alberto": { x: 1477, y: 536, rete: "LIMET", nome: "Sant'Alberto" },
-  "Genova Nervi": { x: 1234, y: 771, rete: "LIMET", nome: "Genova Nervi" },
-  "Ceranesi - Lencisa": { x: 660, y: 275, rete: "LIMET", nome: "Ceranesi - Lencisa" },
-  "Ceranesi - Gaiazza": { x: 780, y: 233, rete: "LIMET", nome: "Ceranesi - Gaiazza" },
-  "Genova Sant'Eusebio": { x: 1087, y: 481, rete: "IGNORETE", nome: "Genova Sant'Eusebio" },
-  "Genova Quinto al Mare": { x: 1192, y: 757, rete: "IGNORETE", nome: "Genova Quinto al Mare" },
-  "Genova - Ponte Parodi": { x: 887, y: 630, rete: "IGNORETE", nome: "Genova - Ponte Parodi" },
-  "Genova Staglieno": { x: 993, y: 563, rete: "IGNORETE", nome: "Genova Staglieno" },
-  "Bogliasco - Loc Pianello": { x: 1353, y: 764, rete: "IGNORETE", nome: "Bogliasco - Loc Pianello" },
-  "Genova Centro": { x: 930, y: 650, rete: "IGNORETE", nome: "Genova Centro" },
-  "Sant'Olcese - Loc Torrazza": { x: 1010, y: 358, rete: "IGNORETE", nome: "Sant'Olcese - Loc Torrazza" },
-  "Torriglia - Loc Frevada": { x: 1471, y: 203, rete: "IGNORETE", nome: "Torriglia - Loc Frevada" },
-  "Avegno - Scuola Primaria": { x: 1664, y: 740, rete: "IGNORETE", nome: "Avegno - Scuola Primaria" },
-  "Sant'Olcese - Loc. Vicomorasso": { x: 1074, y: 308, rete: "IGNORETE", nome: "Sant'Olcese - Loc. Vicomorasso" },
-  "Genova - San Carlo di Cese": { x: 616, y: 326, rete: "IGNORETE", nome: "Genova - San Carlo di Cese" },
-  "Pieve Ligure": { x: 1427, y: 800, rete: "IGNORETE", nome: "Pieve Ligure" },
-  "Sori": { x: 1473, y: 813, rete: "IGNORETE", nome: "Sori" },
-  "Genova Pegli - Loc. Chiesino": { x: 561, y: 446, rete: "IGNORETE", nome: "Genova Pegli - Loc. Chiesino" },
-  "Via delle Baracche": { x: 921, y: 517, rete: "ACRONET", nome: "Via delle Baracche" },
-  "Porto Antico Genova": { x: 897, y: 668, rete: "ACRONET", nome: "Porto Antico Genova" },
-  "Elisuperficie Recco": { x: 1649, y: 832, rete: "ACRONET", nome: "Elisuperficie Recco" },
-  "Monte Contessa Sestri Ponente": { x: 619, y: 448, rete: "ACRONET", nome: "Monte Contessa Sestri Ponente" },
-  "Scuola Primaria Villa Sanguineti (Teglia)": { x: 789, y: 475, rete: "ACRONET", nome: "Scuola Primaria Villa Sanguineti (Teglia)" },
-  "Ceranesi 1": { x: 785, y: 355, rete: "ACRONET", nome: "Ceranesi 1" },
-  "Ungaretti": { x: 945, y: 200, rete: "ACRONET", nome: "Ungaretti" },
+  "ILIMON9": { x: 942, y: 835, rete: "Wunderground", nome: "Limonetto" },
+  "ILIMON17": { x: 956, y: 735, rete: "Wunderground", nome: "Limone Piemonte" },
+  "ILIMON21": { x: 960, y: 772, rete: "Wunderground", nome: "Limone Centro" },
+  "IVERNA8": { x: 911, y: 701, rete: "Wunderground", nome: "Vernante" },
+  "IROCCA9": { x: 853, y: 571, rete: "Wunderground", nome: "Roccavione - V.Giordana" },
+  "IROCCA101": { x: 816, y: 573, rete: "Wunderground", nome: "Roccavione" },
+  "IVIGNO38": { x: 833, y: 483, rete: "Wunderground", nome: "Vignolo" },
+  "IDEMON2": { x: 659, y: 590, rete: "Wunderground", nome: "Rua Sottana" },
+  "IBORGO28": { x: 865, y: 512, rete: "Wunderground", nome: "Borgo San Dalmazzo" },
+  "ICENTA4": { x: 989, y: 212, rete: "Wunderground", nome: "Centallo" },
+  "IBOVES17": { x: 936, y: 545, rete: "Wunderground", nome: "Boves" },
+  "IENTRA15": { x: 744, y: 725, rete: "Wunderground", nome: "Entracque" },
+  "ICHIUS13": { x: 1090, y: 659, rete: "Wunderground", nome: "S. Bartolomeo" },
+  "IPEVER4": { x: 1035, y: 540, rete: "Wunderground", nome: "Peveragno" },
+  "IROCCA98": { x: 1150, y: 589, rete: "Wunderground", nome: "Lurisia" },
+  "IBEINE9": { x: 1062, y: 468, rete: "Wunderground", nome: "Beinette" },
+  "limone-piemonte": { x: 987, y: 793, rete: "DMA", nome: "Limone Piemonte, loc. San Giovanni (CN) - LIMET" },
+  "chiusa-di-pesio": { x: 1086, y: 606, rete: "DMA", nome: "Chiusa di Pesio, borgata Tetto Caban (CN)" },
+  "cuneo": { x: 947, y: 366, rete: "DMA", nome: "Cuneo (CN) - LIMET" },
+  "mondovi": { x: 1287, y: 469, rete: "DMA", nome: "Mondovì (CN) - CFPCemon" },
+  "mondovi-san-giacomo-delle-passere": { x: 1292, y: 394, rete: "DMA", nome: "Mondovì, loc. San Giacomo delle Passere (CN)" },
+  "PIE_S4613": { x: 990, y: 860, rete: "3R", nome: "Limone Pancani (CN)" },
+  "PIE_S2898": { x: 869, y: 889, rete: "3R", nome: "Rocca dell'Abisso (CN)" },
+  "PIE_S2571": { x: 596, y: 562, rete: "3R", nome: "Demonte (CN)" },
+  "PIE_S3254": { x: 909, y: 449, rete: "3R", nome: "Cuneo - Cascina Vecchia (CN)" },
+  "PIE_S2891": { x: 932, y: 420, rete: "3R", nome: "Cuneo - Camera Commercio (CN)" },
+  "PIE_S2563": { x: 860, y: 773, rete: "3R", nome: "Palanfrè (CN)" },
+  "PIE_107": { x: 962, y: 521, rete: "3R", nome: "Boves (CN)" },
+  "PIE_295": { x: 710, y: 743, rete: "3R", nome: "Entracque - Diga la Piastra (CN)" },
+  "PIE_S2576": { x: 639, y: 844, rete: "3R", nome: "Diga del Chiotas (CN)" },
+  "PIE_303": { x: 555, y: 773, rete: "3R", nome: "Valdieri (CN)" },
+  "PIE_001": { x: 392, y: 773, rete: "3R", nome: "Colle Lombarda (CN)" },
+  "PIE_307": { x: 1091, y: 728, rete: "3R", nome: "Chiusa Pesio (CN)" },
+  "PIE_S3950": { x: 1201, y: 571, rete: "3R", nome: "Roccaforte Mondovì (CN)" },
+  "Prato Nevoso": { x: 1255, y: 678, rete: "IGNORETE", nome: "Prato Nevoso" },
   // "FIORI":        { x: 345, y: 190, rete: "OMIRL" },
   // "Genova Righi": { x: 420, y: 310, rete: "AERIS" },
 };
@@ -237,17 +186,7 @@ const apiKey = "f6d2efe5720d47ea92efe5720df7eaa8";
 
 // Stazioni Wunderground (id -> nome)
 const wunder = {
-  IGENOA2897:"Genova S.Martino", IGENOA3170:"Genova Via Posalunga", IGENOA3135:"Genova S.Desiderio",
-  IGENOA3138:"Genova Pino", ILIGURIA181:"Veirera", IVALBR3:"Senarega", ITORRI20:"Pentema", ITORRI88:"Donetta",
-  ITORRI54:"Casabianca", ITORRI4:"Laccio", INEIRO1:"Brugagli", IMOCON1:"Gattorna", IROVEG2:"Foppiano",
-  ISORI13:"Sori La Contra", IRECCO16:"Recco", IAVEGN2:"Avegno Testana", IMELE16:"Genova Acquasanta",
-  ISERRA22:"Mignanego", IBOGLI8:"Bogliasco Poggio", IDAVAG2:"Davagna", IMONTO47:"Montoggio-Bromia",
-  IGENOA2728:"Genova Via Amarena", IGENOA2775:"Lido di Pegli", IGENOA2865:"Genova Granarolo",
-  IGENOA2881:"Genova Bolzaneto", IGENOA2933:"Genova Serino", IGENOA2959:"Genova Pontedecimo",
-  ILIGURIA183:"Genova Sestri - Cataldi", IGENOA2983:"IGENOA2983", IGENOA3021:"Genova Begato",
-  IGENOA3032:"Genova Fontanegli", IGENOA3080:"Genova Boccadasse", IGENOA3082:"Geirato",
-  IURBE3:"Passo del Faiallo", IMIOGL2:"Mioglia", IALTAR9:"Altare", IMALLA14:"Mallare", IBARDI25:"Bardineto",
-  IAVEGN5:"Uscio", IGENOA3184:"Genova Doria", IGENOA3191:"Genova Canneto di Apparizione"
+  ILIMON9: "Limonetto", ILIMON17: "Limone Piemonte", ILIMON21: "Limone Centro", IVERNA8: "Vernante", IROCCA9: "Roccavione - V.Giordana", IROCCA101: "Roccavione", IBORGO28: "Borgo San Dalmazzo", IDEMON2: "Rua Sottana", IVIGNO38: "Vignolo", ICENTA4: "Centallo", IBOVES17: "Boves", IENTRA15: "Entracque", ICHIUS13: "S. Bartolomeo", IPEVER4: "Peveragno", IROCCA98: "Lurisia", IBEINE9: "Beinette"
 };
 
 // DMA: solo le stazioni liguri
@@ -259,11 +198,6 @@ const LIGinPIE = {
 };
 // IGNORETE: stazioni piemontesi da nascondere
 const PIEinLIG = {
-  SRRVL:"Serravalle Scrivia - IC Serravalle Scrivia", BOSIO:"Bosio - Loc Perghelle",
-  LERMA:"Lerma - Loc. Mascatagliata", SCETO:"Saliceto", MSMNO:"Massimino - Municipio", GARES:"Garessio",
-  ORMEA:"Ormea Ulmeta", RCUCC:"Ormea - Rocca degli Uccelli", FOORS:"Garessio 2000 Fonte dell’Orso",
-  SGRBU:"San Giacomo di Roburent", PNEVO:"Prato Nevoso", VLSCS:"Villar San Costanzo",
-  PERNO:"Sommariva Perno - Loc. Piano", CCERM:"Casal Cermelli", VIGUZ:"Viguzzolo"
 };
 const norm = s => String(s ?? "").trim().toLowerCase();
 const insieme = o => new Set(Object.entries(o).flatMap(([c, n]) => [norm(c), norm(n)]));
@@ -276,7 +210,7 @@ const excludedStations = new Set(["Cambi� di Gambarana","Vigolzone","Milano Ca
 const windExcluded = new Set(["IGENOA2897"]);
 
 const SOURCE_LABELS = { "OMIRL":"OMIRL","LIMET":"LIMET","DMA":"DMA","IGNORETE":"IGNO","ACRONET":"ACRO",
-  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER","WeatherLink":"WL" };
+  "Comune di Genova":"COMUNE","Parco di Portofino":"PARCO","AERIS":"AERIS","Wunderground":"WUNDER","WeatherLink":"WL", "3R": "3R" };
 
 // =====================================================================
 // DATI LIVE
@@ -351,7 +285,16 @@ async function fetchLimet() {
       wind:s.V, windGust:s.VR, windDir:s.VD, rainDaily:s.R, rainRate:s.RR },
       [s.id, s.code, s.shortCode, s.name, s.N]));
 }
-
+async function fetch3R() {
+  const d = await json(WORKER + "meteo3rpiemonte.json");
+  (d?.stations || []).forEach(s => salva("3R", s.id ?? s.name, {
+    N: s.name ?? s.id,
+    temp:s.T, tempHigh:s.TH, tempLow:s.TL, tempMean:s.TM,
+    hum:s.H, humHigh:s.HH, humLow:s.HL,
+    wind:s.V, windGust:s.VR, windDir:s.VD,
+    rainDaily:s.R, rainRate:s.RR
+  }, [s.id, s.name]));
+}
 async function fetchPortofino() {
   const d = await json(WORKER + "portofino.json");
   (d?.stations || []).forEach(s => salva("Parco di Portofino", s.id, {
@@ -388,7 +331,6 @@ async function fetchGepo() {
 async function fetchDMA() {
   const d = await json(WORKER + "asti-test.json");
   (d?.stations || []).forEach(s => {
-    if (!LIG_DMA.has(norm(s.name)) && !LIG_DMA.has(norm(s.id))) return;
     // nomi duplicati: una stazione senza dati non sovrascrive quella che li ha
     const prev = dati["DMA|" + s.name];
     if (prev && prev.temp != null && s.T == null) return;
@@ -398,7 +340,7 @@ async function fetchDMA() {
 }
 
 const FETCH = [fetchWunder, fetchOMIRL, fetchIgnorete, fetchComuneGenova, fetchLimet, fetchPortofino,
-               fetchAeris, fetchWeatherLinkLIG, fetchGepo, fetchDMA];
+               fetchAeris, fetchWeatherLinkLIG, fetchGepo, fetchDMA, fetch3R];
 
 function caricaTutto() {
   FETCH.forEach(f => f().then(disegna).catch(e => console.error(f.name, e)));
@@ -457,7 +399,8 @@ const ARC_NETS = {
   "ACRONET":            { t:["gepo_T"],                r:["gepo"] },
   "Comune di Genova":   { t:["comuneGenova_T"],        r:["comuneGenova"] },
   "DMA":                { t:["dma_T"],                 r:["dma"] },
-  "Parco di Portofino": { t:["portofino_T"],           r:["portofino"] }
+  "Parco di Portofino": { t:["portofino_T"],           r:["portofino"] },
+  "3R":                 { t:["3r_T"],           r:["3r"] }
 };
 const cache = {};
 
@@ -548,16 +491,24 @@ function cerca(mappa, st) {
 }
 
 // ----- Pioggia annua (somma archivio dal 1° gennaio + oggi) -----
-let annuo = null;
+let annuo = null, annuoInCorso = false;
 async function caricaAnnuo() {
   const t = romeToday();
-  const jobs = lavori("r", Array.from({ length: t.m }, (_, i) => [i + 1, t.y]));
-  const res = await aGruppi(jobs);
-  const fallite = new Set(jobs.filter((_, i) => !res[i]).map(j => j.net));
-  const ok = res.map((r, i) => fallite.has(jobs[i].net) ? null : r);   // un mese mancante falserebbe la somma
-  annuo = accumula(jobs, ok, { m:1, d:1 }, { m:t.m, d:t.d });
-  annuo.pastDays = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / 86400000);
-  disegna();
+  const giorno = `${t.y}-${t.m}-${t.d}`;
+  if (annuoInCorso || annuo?.giorno === giorno) return;   // già scaricato oggi
+  annuoInCorso = true;
+  try {
+    const jobs = lavori("r", Array.from({ length: t.m }, (_, i) => [i + 1, t.y]));
+    const res = await aGruppi(jobs);
+    const fallite = new Set(jobs.filter((_, i) => !res[i]).map(j => j.net));
+    const ok = res.map((r, i) => fallite.has(jobs[i].net) ? null : r);   // un mese mancante falserebbe la somma
+    annuo = accumula(jobs, ok, { m:1, d:1 }, { m:t.m, d:t.d });
+    annuo.pastDays = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / 86400000);
+    annuo.giorno = fallite.size ? null : giorno;   // se qualcosa è fallito, riprova la prossima volta
+    disegna();
+  } finally {
+    annuoInCorso = false;
+  }
 }
 function valoreAnnuo(st) {
   if (!annuo) return null;
@@ -847,7 +798,10 @@ function tornaLive() {
 }
 $("arcLive").onclick = tornaLive;
 $("pbLive").onclick = tornaLive;
-$("variabile").onchange = tornaLive;
+$("variabile").onchange = () => {
+  tornaLive();
+  if ($("variabile").value === "rainYearly") caricaAnnuo();
+};
 
 // =====================================================================
 // PLAYBACK GIORNALIERO
@@ -932,13 +886,11 @@ $("btnPlayback").onclick = () => apriPannello("menuPlayback");
 // =====================================================================
 // AVVIO
 // =====================================================================
-$("aggiorna").onclick = () => { caricaTutto(); caricaAnnuo(); };
+$("aggiorna").onclick = caricaTutto;
 addEventListener("resize", adatta);
 img.src = IMMAGINE;
 caricaTutto();
-caricaAnnuo();
 setInterval(caricaTutto, 300000);
-setInterval(caricaAnnuo, 900000);
 </script>
 </body>
 </html>

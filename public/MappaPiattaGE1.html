@@ -548,16 +548,25 @@ function cerca(mappa, st) {
 }
 
 // ----- Pioggia annua (somma archivio dal 1° gennaio + oggi) -----
-let annuo = null;
+
+let annuo = null, annuoInCorso = false;
 async function caricaAnnuo() {
   const t = romeToday();
-  const jobs = lavori("r", Array.from({ length: t.m }, (_, i) => [i + 1, t.y]));
-  const res = await aGruppi(jobs);
-  const fallite = new Set(jobs.filter((_, i) => !res[i]).map(j => j.net));
-  const ok = res.map((r, i) => fallite.has(jobs[i].net) ? null : r);   // un mese mancante falserebbe la somma
-  annuo = accumula(jobs, ok, { m:1, d:1 }, { m:t.m, d:t.d });
-  annuo.pastDays = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / 86400000);
-  disegna();
+  const giorno = `${t.y}-${t.m}-${t.d}`;
+  if (annuoInCorso || annuo?.giorno === giorno) return;   // già scaricato oggi
+  annuoInCorso = true;
+  try {
+    const jobs = lavori("r", Array.from({ length: t.m }, (_, i) => [i + 1, t.y]));
+    const res = await aGruppi(jobs);
+    const fallite = new Set(jobs.filter((_, i) => !res[i]).map(j => j.net));
+    const ok = res.map((r, i) => fallite.has(jobs[i].net) ? null : r);   // un mese mancante falserebbe la somma
+    annuo = accumula(jobs, ok, { m:1, d:1 }, { m:t.m, d:t.d });
+    annuo.pastDays = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(t.y, 0, 1)) / 86400000);
+    annuo.giorno = fallite.size ? null : giorno;   // se qualcosa è fallito, riprova la prossima volta
+    disegna();
+  } finally {
+    annuoInCorso = false;
+  }
 }
 function valoreAnnuo(st) {
   if (!annuo) return null;
@@ -847,7 +856,10 @@ function tornaLive() {
 }
 $("arcLive").onclick = tornaLive;
 $("pbLive").onclick = tornaLive;
-$("variabile").onchange = tornaLive;
+$("variabile").onchange = () => {
+  tornaLive();
+  if ($("variabile").value === "rainYearly") caricaAnnuo();
+};
 
 // =====================================================================
 // PLAYBACK GIORNALIERO
@@ -932,13 +944,11 @@ $("btnPlayback").onclick = () => apriPannello("menuPlayback");
 // =====================================================================
 // AVVIO
 // =====================================================================
-$("aggiorna").onclick = () => { caricaTutto(); caricaAnnuo(); };
+$("aggiorna").onclick = caricaTutto;
 addEventListener("resize", adatta);
 img.src = IMMAGINE;
 caricaTutto();
-caricaAnnuo();
 setInterval(caricaTutto, 300000);
-setInterval(caricaAnnuo, 900000);
 </script>
 </body>
 </html>
