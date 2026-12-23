@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa piatta Genova</title></head>
+<body><p id="msg" style="font-family:sans-serif">Carico la mappa…</p>
+<script>
+(async () => {
+  const ORIGINE = "NuovaMappa.html";   // nome del file della tua mappa, nella stessa cartella
+  try {
+    const res = await fetch(ORIGINE, { cache: "no-cache" });
+    if (!res.ok) throw new Error(ORIGINE + " non trovato (HTTP " + res.status + ")");
+    let s = (await res.text()).replace(/\r\n/g, "\n");
+
+    const rep = (a, b) => {
+      if (!s.includes(a)) throw new Error("nella mappa non trovo: " + a.trim());
+      s = s.replace(a, () => b);
+    };
+    const BLOCCO = `// ================= GENOVA FISSA E STAZIONI SENZA SOVRAPPOSIZIONI =================
+const VELO_OPACITA = 0.20;                          // più alto = sfondo più scuro
+const GE_BOUNDS = [[8.78, 44.37], [9.09, 44.52]];   // [ovest, sud], [est, nord]
+const OVALE = 1.25;                                 // 1 = cerchio, più alto = più largo
+
+// Allarga in orizzontale le immagini dei marker quando vengono aggiunte alla mappa
+function allarga(img) {
+  const w = img.width, h = img.height;
+  const origine = document.createElement("canvas");
+  origine.width = w; origine.height = h;
+  const o = origine.getContext("2d");
+  if (img.data) o.putImageData(new ImageData(new Uint8ClampedArray(img.data), w, h), 0, 0);
+  else o.drawImage(img, 0, 0);
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * OVALE); c.height = h;
+  const x = c.getContext("2d");
+  x.drawImage(origine, 0, 0, c.width, h);
+  return x.getImageData(0, 0, c.width, h);
+}
+for (const nome of ["addImage", "updateImage"]) {
+  const originale = map[nome].bind(map);
+  map[nome] = (id, img, ...altro) => originale(id, allarga(img), ...altro);
+}
+
+function inquadraGenova() {
+  map.fitBounds(GE_BOUNDS, { animate: false, padding: { top: 70, bottom: 60, left: 8, right: 8 } });
+}
+
+// Ogni stazione resta al suo posto se è libero, altrimenti va nel punto libero più vicino.
+function disponiStazioni(features) {
+  if (!map.getLayer('stations-marker')) return features;
+  const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+
+  const viste = features
+    .map(f => ({ f, p: map.project(f.geometry.coordinates) }))
+    .filter(o => o.p.x >= 0 && o.p.x <= W && o.p.y >= 0 && o.p.y <= H)
+    // ordine fisso, così le posizioni non saltano a ogni aggiornamento
+    .sort((a, b) => String(a.f.properties.source + a.f.properties.id)
+      .localeCompare(String(b.f.properties.source + b.f.properties.id)));
+
+  // altezza del marker in pixel: si riduce se le stazioni sono tante
+  const D = Math.max(21, Math.min(40, Math.sqrt(W * (H - 130) * 0.3 / Math.max(1, viste.length))));
+  const wind = currentVariable === "wind";
+  map.setLayoutProperty('stations-marker', 'icon-size', D / (wind ? 56 : 64));
+  map.setLayoutProperty('stations-marker', 'text-size', Math.max(9, D * 0.4));
+
+  const griglia = new Map();
+  const libero = (x, y) => {
+    const gx = Math.floor(x / (D * OVALE)), gy = Math.floor(y / D);
+    for (let i = gx - 1; i <= gx + 1; i++)
+      for (let j = gy - 1; j <= gy + 1; j++)
+        for (const q of griglia.get(i + "," + j) || [])
+          if (Math.hypot((q.x - x) / OVALE, q.y - y) < D) return false;
+    return true;
+  };
+  const dentro = (x, y) => x >= D * OVALE / 2 && x <= W - D * OVALE / 2 && y >= 65 + D / 2 && y <= H - 55 - D / 2;
+
+  function cerca(p) {
+    if (dentro(p.x, p.y) && libero(p.x, p.y)) return p;
+    for (let r = 3; r < Math.max(W, H); r += 3) {
+      const n = Math.ceil(2 * Math.PI * r / 4);
+      for (let k = 0; k < n; k++) {
+        const a = 2 * Math.PI * k / n;
+        const x = p.x + r * Math.cos(a), y = p.y + r * Math.sin(a);
+        if (dentro(x, y) && libero(x, y)) return { x, y };
+      }
+    }
+    return p;   // schermo pieno: resta al suo posto
+  }
+
+  return viste.map(({ f, p }) => {
+    const q = cerca(p);
+    const key = Math.floor(q.x / (D * OVALE)) + "," + Math.floor(q.y / D);
+    if (!griglia.has(key)) griglia.set(key, []);
+    griglia.get(key).push(q);
+    if (q === p) return f;
+    const ll = map.unproject([q.x, q.y]);
+    return { ...f, geometry: { type: "Point", coordinates: [ll.lng, ll.lat] } };
+  });
+}
+
+// ================= UPDATE LAYER =================`;
+
+    rep("<title>Weather 3D Map</title>", "<title>Mappa piatta Genova</title>");
+    rep("</style>", "#regionButton,#regionMenu,#pitchToggle{display:none!important}\n</style>");
+    rep('map.setTerrain({ source: "terrain", exaggeration: 1.3 });', "");
+    rep("fadeDuration: 0 ", "center: [8.93, 44.43], zoom: 11, dragPan: false, scrollZoom: false, boxZoom: false, dragRotate: false, keyboard: false, doubleClickZoom: false, touchZoomRotate: false, touchPitch: false, fadeDuration: 0 ");
+    rep("// GeoJSON Source\n", 'map.addLayer({ id: "velo-nero", type: "background", paint: { "background-color": "#000000", "background-opacity": VELO_OPACITA } });\n  // GeoJSON Source\n');
+    rep("'icon-allow-overlap': false", "'icon-allow-overlap': true");
+    rep("'text-allow-overlap': false", "'text-allow-overlap': true");
+    rep("const source = map.getSource('weather-stations');\n  if (source) source.setData", "geojson.features = disponiStazioni(geojson.features);\n  const source = map.getSource('weather-stations');\n  if (source) source.setData");
+    rep("// ================= UPDATE LAYER =================", BLOCCO);
+
+    const a = s.indexOf("// Regione scelta dalla pagina iniziale"), b = s.indexOf("// Avvio", a);
+    if (a < 0 || b < 0) throw new Error("nella mappa non trovo l'avvio della regione");
+    s = s.slice(0, a) + 'inquadraGenova();\nsetRegion("liguria");\nmap.on("resize", () => { inquadraGenova(); updateLayer(); });\n\n  ' + s.slice(b);
+
+    document.open(); document.write(s); document.close();
+  } catch (e) {
+    document.getElementById("msg").textContent = "Errore: " + e.message;
+  }
+})();
+</script></body></html>
